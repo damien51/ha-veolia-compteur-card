@@ -1,0 +1,99 @@
+# Veolia Compteur Card
+
+Une carte Lovelace pour suivre l’eau dans Home Assistant. Passez du dernier relevé à la consommation annuelle, comparez deux semaines et consultez vos prévisions en litres, en m³ ou en euros.
+
+**Prérequis :** Home Assistant 2026.12.0 ou ultérieur et [Veolia Compteur](https://github.com/damien51/ha-veolia-compteur) **v1.12.0 ou ultérieure**, avec au moins un compteur configuré. La carte ne demande aucun identifiant Veolia. Elle lit les entités et les statistiques de Home Assistant.
+
+<!-- ha-marketplace:exclude-start -->
+[![Installer Veolia Compteur Card depuis le Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=damien51&repository=ha-veolia-compteur-card&category=plugin)
+<!-- ha-marketplace:exclude-end -->
+
+## Aperçu
+
+Jour sur mobile, thème sombre. Les captures utilisent uniquement des données fictives.
+
+![Consommation du jour, historique sur sept jours et prévision mensuelle](images/veolia-mobile.png)
+
+Mois en euros sur ordinateur, thème clair.
+
+![Coût mensuel, histogramme des coûts journaliers et prévision](images/veolia-desktop.png)
+
+## Installation
+
+### Marketplace / HACS
+
+1. Installez et configurez d’abord l’[intégration Veolia Compteur](https://github.com/damien51/ha-veolia-compteur). Attendez la première synchronisation.
+2. Ouvrez le lien d’installation ci-dessus ou ajoutez le dépôt personnalisé `https://github.com/damien51/ha-veolia-compteur-card` dans la catégorie **Tableau de bord / Dashboard** (`plugin`).
+3. Installez **Veolia Compteur Card**, puis rechargez le navigateur.
+4. Modifiez le tableau de bord, choisissez **Ajouter une carte → Veolia Compteur** et sélectionnez votre compteur si nécessaire.
+
+### Installation manuelle
+
+Téléchargez [ha-veolia-compteur-card.js](https://github.com/damien51/ha-veolia-compteur-card/releases/latest/download/ha-veolia-compteur-card.js) et copiez-le dans `www/` du dossier de configuration. Dans **Paramètres → Tableaux de bord → ⋮ → Ressources**, ajoutez un **Module JavaScript** :
+
+```text
+/local/ha-veolia-compteur-card.js?v=1.0.1
+```
+
+Rechargez la page. Pour les mises à jour manuelles, remplacez le fichier et adaptez `?v=`. Ne chargez qu’une seule copie du module, y compris si vous utilisiez déjà `frontend.extra_module_url`.
+
+## Configuration
+
+La carte détecte automatiquement un compteur unique. Vous pouvez utiliser l’éditeur graphique ou une carte manuelle :
+
+```yaml
+type: custom:veolia-compteur-card
+```
+
+Exemple pour afficher le mois en euros :
+
+```yaml
+type: custom:veolia-compteur-card
+title: "Eau"
+period: "month"
+unit: "€"
+theme: "dark"
+compact: false
+```
+
+| Option | Valeurs | Par défaut |
+| --- | --- | --- |
+| `title` | Texte | Eau / Water |
+| `meter` | Identifiant du compteur tel qu’affiché dans l’éditeur, entre guillemets | Automatique si un seul compteur |
+| `period` | `day`, `week`, `month`, `year` | `day` |
+| `unit` | `L`, `m³`, `€` | L pour le jour, m³ pour les autres périodes |
+| `theme` | `auto`, `light`, `dark` | `auto` |
+| `compact` | `true` ou `false` | `false` |
+
+Avec plusieurs abonnements, ajoutez une carte par compteur et choisissez le numéro correspondant dans chaque éditeur. Les libellés suivent la langue de Home Assistant (français ou anglais).
+
+## Comprendre l’affichage
+
+- **Jour** : le dernier relevé publié et les sept derniers jours. La goutte représente le pourcentage du seuil de surconsommation.
+- **Semaine** : du lundi au dimanche de la semaine du relevé. La ligne pointillée montre la semaine précédente si les données sont disponibles. La goutte compare les deux volumes hebdomadaires.
+- **Mois et année** : consommation et coût estimé de la période, avec projection en fin de période. La goutte compare la consommation à la projection, pas à un budget.
+- **Graphiques** : touchez une barre ou utilisez les flèches du clavier pour lire le détail. Les variations en pourcentage concernent les volumes, même si vous choisissez l’euro.
+- **Détails du compteur** : moyennes, records, année précédente et dernière synchronisation. Touchez une mesure pour ouvrir sa fiche Home Assistant.
+- **Alertes** : surconsommation, suspicion de fuite, vacances, retard et écarts de données. Le relevé peut avoir plusieurs jours de retard. Il ne s’agit pas d’une détection de fuite en temps réel.
+
+Le format compact masque le graphique, le bloc de prévision et la ligne index/tarif. La carte ne nécessite aucune autre carte personnalisée.
+
+## Dépannage
+
+| Symptôme | À vérifier |
+| --- | --- |
+| `Custom element doesn't exist` | Vérifiez le chargement du module et rechargez le navigateur. Le type Lovelace est `custom:veolia-compteur-card`, sans préfixe `ha-`. |
+| Compteur absent | Vérifiez que l’intégration est chargée et que les entités du compteur sont activées. Les identifiants générés par l’intégration permettent la détection. |
+| Graphique vide | Vérifiez Recorder et les statistiques externes `veolia_compteur:eau_<abonnement>` et `veolia_compteur:cout_<abonnement>`. |
+| Coût inconnu | Configurez le tarif dans l’intégration et vérifiez les données disponibles sur la période. |
+| Écart entre graphique et total | L’histogramme utilise les statistiques journalières de Home Assistant. Les totaux officiels Veolia peuvent être corrigés ou publiés à un autre moment. |
+
+Le bouton d’actualisation demande une synchronisation à l’intégration. Il ne force pas la publication d’un nouveau relevé par Veolia.
+
+## English quick start
+
+Install [Veolia Compteur](https://github.com/damien51/ha-veolia-compteur) v1.12.0 or later first. Add this repository as a custom **Dashboard** plugin in the Marketplace, install it, then refresh your browser. Select **Veolia Compteur** in the card picker or use `type: custom:veolia-compteur-card`. With multiple subscriptions, pick a meter in the visual editor. The card uses Home Assistant's daily statistics, not live meter readings.
+
+[Historique des versions](CHANGELOG.md) · [Signaler un problème](https://github.com/damien51/ha-veolia-compteur-card/issues) · [Licence MIT](LICENSE)
+
+Projet communautaire indépendant, sans affiliation avec Veolia.

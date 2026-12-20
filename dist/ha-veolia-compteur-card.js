@@ -1,0 +1,653 @@
+// Veolia Compteur Card · UI and both translations share one cache version.
+const VERSION = "1.0.1";
+const TAG = "veolia-compteur-card";
+const periods = ["day", "week", "month", "year"];
+const units = ["L", "m³", "€"];
+const labels = {
+  fr: {
+    water:"Eau", day:"Jour", week:"Semaine", month:"Mois", year:"Année",
+    compare:["vs veille","vs semaine préc.","vs mois préc.","mois comparables"],
+    charts:["7 derniers jours","Semaine du relevé","Jours du mois","Mois de l’année"],
+    read:"Relevé", sync:"Synchronisation", refresh:"Actualiser les relevés",
+    waiting:"Actualisation…", sent:"Demande envoyée", failed:"Échec de l’actualisation",
+    threshold:"du seuil journalier", prior:"de la semaine passée", projected:"de la prévision",
+    forecast:"Prévision", current:"Ce mois", annual:"Cette année", delta:"Écart",
+    high:"Surconsommation", leak:"Fuite suspectée", away:"Vacances", overdue:"Relevé en retard",
+    noLeak:"Pas d’alerte fuite", noHigh:"Conso normale", volume:"volume", monthGap:"Écart du mois", yearGap:"Écart annuel",
+    normal:"Normal", alert:"Alerte", more:"Détails du compteur", index:"Index", rate:"Tarif",
+    history:"Historique", noHistory:"Historique indisponible", loading:"Chargement…",
+    missing:"Sans relevé", partial:"partiel", mismatch:"Historique et total Veolia différents",
+    metrics:["Moyenne · 7 j","Moyenne · 30 j","Moyenne · 90 j","Lun. – ven.","Week-end",
+      "Pic journalier","Minimum journalier","Mois maximal","Mois minimal","Année précédente"],
+    choose:"Choisissez un compteur dans l’éditeur de la carte.", none:"Aucun compteur Veolia détecté.",
+    title:"Titre", meter:"Compteur", theme:"Apparence", auto:"Automatique", dark:"Nuit", light:"Clair",
+    compact:"Version compacte", period:"Onglet initial", variant:"Unité initiale", today:"Aujourd’hui",
+    cost:"Coût estimé", retry:"Réessayer", actual:"Consommation", previous:"Semaine précédente",
+    days:"jours", stats:"Statistiques journalières", help:"Touchez une barre pour le détail",
+  },
+  en: {
+    water:"Water", day:"Day", week:"Week", month:"Month", year:"Year",
+    compare:["vs prior day","vs prior week","vs prior month","matched months"],
+    charts:["Last 7 days","Reading week","Days of the month","Months of the year"],
+    read:"Reading", sync:"Last sync", refresh:"Refresh readings",
+    waiting:"Refreshing…", sent:"Request sent", failed:"Refresh failed",
+    threshold:"of daily limit", prior:"of last week", projected:"of forecast",
+    forecast:"Forecast", current:"This month", annual:"This year", delta:"Difference",
+    high:"High usage", leak:"Suspected leak", away:"Vacation", overdue:"Reading overdue",
+    noLeak:"No leak alert", noHigh:"Normal usage", volume:"volume", monthGap:"Monthly difference", yearGap:"Yearly difference",
+    normal:"Normal", alert:"Alert", more:"Meter details", index:"Index", rate:"Price",
+    history:"History", noHistory:"History unavailable", loading:"Loading…",
+    missing:"No reading", partial:"partial", mismatch:"History differs from the Veolia total",
+    metrics:["7-day average","30-day average","90-day average","Mon – Fri","Weekend",
+      "Daily peak","Daily low","Peak month","Lowest month","Previous year"],
+    choose:"Select a meter in the card editor.", none:"No Veolia meter detected.",
+    title:"Title", meter:"Meter", theme:"Appearance", auto:"Automatic", dark:"Dark", light:"Light",
+    compact:"Compact layout", period:"Initial tab", variant:"Initial unit", today:"Today",
+    cost:"Estimated cost", retry:"Retry", actual:"Consumption", previous:"Previous week",
+    days:"days", stats:"Daily statistics", help:"Tap a bar for details",
+  },
+};
+
+// Translation keys when available, otherwise the native French / English entity suffixes.
+const suffixes = {
+  daily:"derniere_consommation_journaliere_publiee last_published_daily_consumption",
+  weekly:"consommation_hebdomadaire weekly_consumption",
+  monthly:"consommation_du_mois consumption_this_month",
+  yearly:"consommation_de_lannee consumption_this_year",
+  daily_cost:"cout_estime_du_dernier_jour_publie estimated_cost_for_the_last_published_day",
+  weekly_cost:"cout_estime_de_la_semaine_du_dernier_releve estimated_cost_for_the_week_of_the_last_reading",
+  monthly_cost:"cout_estime_du_mois estimated_cost_this_month",
+  yearly_cost:"cout_estime_de_lannee estimated_cost_this_year",
+  day_change:"evolution_journaliere daily_change",
+  weekly_change:"evolution_hebdomadaire weekly_consumption_change",
+  monthly_change:"evolution_mensuelle monthly_consumption_change",
+  year_change:"evolution_annuelle_a_mois_comparables annual_change_for_comparable_months",
+  previous_week:"consommation_semaine_precedente previous_week_consumption",
+  forecast_month:"consommation_previsionnelle_du_mois projected_monthly_consumption",
+  forecast_month_cost:"cout_previsionnel_du_mois projected_monthly_cost",
+  forecast_year:"consommation_previsionnelle_de_lannee projected_annual_consumption",
+  forecast_year_cost:"cout_previsionnel_de_lannee projected_annual_cost",
+  month_delta:"ecart_mensuel monthly_discrepancy", year_delta:"ecart_annuel annual_discrepancy",
+  consistency_problem:"anomalie_de_coherence data_inconsistency",
+  high_usage:"surconsommation high_consumption", suspected_leak:"suspicion_de_fuite suspected_leak",
+  away_usage:"surconsommation_pendant_les_vacances high_consumption_during_vacation",
+  reading_overdue:"retard_excessif reading_overdue", index:"index_du_compteur meter_index",
+  water_price:"prix_de_leau water_price", refresh:"actualiser_les_releves refresh_readings",
+  last_sync:"derniere_synchronisation_reussie last_successful_synchronization",
+  max_day:"maximum_journalier_de_lannee highest_daily_consumption_this_year",
+  min_day:"minimum_journalier_de_lannee lowest_daily_consumption_this_year",
+  max_month:"maximum_mensuel_de_lannee highest_monthly_consumption_this_year",
+  min_month:"minimum_mensuel_de_lannee lowest_monthly_consumption_this_year",
+  previous_year:"consommation_de_lannee_precedente previous_year_consumption",
+  average_weekday:"moyenne_du_lundi_au_vendredi monday_to_friday_average",
+  average_weekend:"moyenne_du_week_end weekend_average",
+  ...Object.fromEntries([7,30,90].map(n=>[`average_${n}d`,`moyenne_journaliere_sur_${n}_jours ${n}_day_rolling_daily_average ${n}_day_daily_average`])),
+};
+const suffixKey = new Map(Object.entries(suffixes).flatMap(([k,v])=>v.split(" ").map(s=>[s,k])));
+const escape = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const number = v => v == null || String(v).trim()==="" || !Number.isFinite(+v) ? null : +v;
+const pad = n => String(n).padStart(2,"0");
+const shift = (d,n) => new Date(Date.parse(d+"T12:00:00Z")+86400000*n).toISOString().slice(0,10);
+const language = h => (h?.locale?.language || h?.language || "fr").startsWith("fr") ? "fr" : "en";
+const paths = {
+  refresh:"M20 5v6h-6 M4 13a8 8 0 0 0 14 4M20 11A8 8 0 0 0 6 6",
+  "information-outline":"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5M12 7.5v.1",
+  "check-circle-outline":"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7 12l3.5 3.5L17 9",
+  "alert-circle-outline":"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 7v6M12 16.5v.1",
+  "help-circle-outline":"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 10a3 3 0 1 1 4 2.8q-1 .4-1 1.5M12 17v.1",
+  "chevron-down":"M6 9l6 6 6-6",
+};
+const icon = name => `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+const logo = `<svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+  <path d="M5 16C11 16 15 10 18 5Q22 11 25 13M4 22C13 23 20 12 30 18M6 28C16 30 21 18 31 24M15 32Q24 26 28 29" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round"/></svg>`;
+function meters(h) {
+  const groups = new Map();
+  for (const id of Object.keys(h.states)) {
+    if (!id.includes("veolia_compteur_")) continue;
+    const tail = id.split("veolia_compteur_").pop();
+    const k = h.entities?.[id]?.translation_key;
+    let key = Object.hasOwn(suffixes,k) ? k : null;
+    let sub;
+    for (let i=tail.indexOf("_"); i>0; i=tail.indexOf("_",i+1)) {
+      const match = suffixKey.get(tail.slice(i+1));
+      if (match) { sub=tail.slice(0,i); key=match; break; }
+    }
+    if (!key) continue;
+    sub ||= tail.split("_")[0];
+    if (!groups.has(sub)) groups.set(sub,{});
+    groups.get(sub)[key]=id;
+  }
+  // Renaming individual entities does not break their device association.
+  for (const [sub,ids] of groups) {
+    const device = Object.values(ids).map(id=>h.entities?.[id]?.device_id).find(Boolean);
+    if (device) for (const [id,entity] of Object.entries(h.entities)) {
+      if (entity.device_id===device && Object.hasOwn(suffixes,entity.translation_key)) ids[entity.translation_key]=id;
+    }
+    if (!ids.daily && !ids.index) groups.delete(sub);
+  }
+  return groups;
+}
+
+function droplet(ratio) {
+  const y = 110 - Math.min(1,Math.max(0,ratio ?? 0))*104;
+  return `<svg class="drop" viewBox="0 0 128 126" aria-hidden="true">
+    <defs>
+      <path id="shape" d="M64 5C54 23 24 53 24 72a40 40 0 0 0 80 0C104 53 74 23 64 5Z"/>
+      <clipPath id="inside"><use href="#shape"/></clipPath>
+      <linearGradient id="glass" x2=".8" y2="1"><stop stop-color="#b9ffff" stop-opacity=".46"/><stop offset=".48" stop-color="#62ddff" stop-opacity=".06"/><stop offset="1" stop-color="#009aff" stop-opacity=".43"/></linearGradient>
+      <linearGradient id="water" gradientUnits="userSpaceOnUse" x2="0" y2="${Math.max(12,112-y)}"><stop stop-color="#5effea"/><stop offset=".4" stop-color="#0fc8e3"/><stop offset="1" stop-color="#1459de"/></linearGradient>
+      <linearGradient id="rim" x2=".6" y2="1"><stop stop-color="#d1fffc"/><stop offset=".7" stop-color="#62e8ff"/><stop offset="1" stop-color="#407bff"/></linearGradient>
+    </defs>
+    <g stroke="currentColor" fill="none"><ellipse cx="64" cy="111" rx="57" ry="11" opacity=".16"/><ellipse cx="64" cy="111" rx="43" ry="7" opacity=".32"/></g>
+    <use href="#shape" fill="url(#glass)"/>
+    ${ratio==null?"":`<g clip-path="url(#inside)"><g transform="translate(0 ${y})">
+      <path class="swell back" fill="#33e6ff" opacity=".48" d="M0 0q16 -12 32 0t32 0t32 0t32 0t32 0t32 0t32 0v125H0Z"/>
+      <path class="swell" fill="url(#water)" stroke="#9dfff4" stroke-width="1" d="M0 0q16 8 32 0t32 0t32 0t32 0t32 0t32 0t32 0L224 118H0Z" style="transform-box:fill-box"/>
+    </g></g>`}
+    <use href="#shape" fill="none" stroke="url(#rim)" stroke-width="1.8"/>
+    <path d="M34 65Q37 54 51 37" stroke="#fff" opacity=".75" stroke-linecap="round" stroke-width="4" fill="none"/>
+    <path d="M92 84Q85 100 69 102" stroke="#cdffff" stroke-linecap="round" stroke-width="2.5" opacity=".52" fill="none"/>
+  </svg>`;
+}
+
+const css = `
+:host{display:block;min-width:0;container-type:inline-size}
+*{box-sizing:border-box}
+ha-card{--bg:#08182c;--fg:#f2fbff;--muted:#a2bad1;--accent:#65f3dc;--sky:#64cdff;--line:#b8dafa20;
+ --panel:#95caff0c;--tab:#010e204f;--selected:#163d50;--warn:#ffd28a;--danger:#ff9396;--ink:#071e2e;
+ display:block;position:relative;overflow:hidden;isolation:isolate;border-radius:26px;
+ color:var(--fg);font:500 14px/1.35 var(--ha-font-family-body,system-ui,sans-serif);
+ font-variant-numeric:tabular-nums;background:radial-gradient(ellipse 75% 290px at 94% 16%,#08607a77,transparent),linear-gradient(145deg,#102c48,transparent 58%),var(--bg);
+ border:1px solid var(--line);padding:clamp(14px,5cqw,24px);
+ box-shadow:inset 0 1px #ffffff12,0 12px 30px #00162720}
+ha-card.light{--bg:#fbfdff;--fg:#0b2942;--muted:#47647c;--accent:#00786f;--sky:#036fa9;--line:#18528222;
+ --panel:#0055aa07;--tab:#2049780e;--selected:#fff;--warn:#985104;--danger:#b52f45;--ink:#fff;
+ background:radial-gradient(ellipse 75% 285px at 98% 17%,#93f1ef66,transparent),linear-gradient(150deg,#edf7ff,transparent 58%),var(--bg)}
+button,summary{appearance:none;cursor:pointer;background:none;color:inherit;border:0;padding:0;font:inherit;touch-action:manipulation}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+button:hover:not(:disabled),summary:hover{color:var(--accent)}
+.icon{width:18px;height:18px;vertical-align:middle;flex-shrink:0}
+.row,header,summary,.tabs,.switch,.chip,.foot,.status{display:flex;align-items:center;gap:8px}
+.row,header,summary,.foot{justify-content:space-between}
+.brand{border-radius:15px;background:#25e5d115;color:var(--accent);width:45px;height:45px;display:grid;place-items:center}
+.name{flex:1;min-width:0;margin-left:3px}
+.name b{display:block;font-size:19px;letter-spacing:-.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.small,small,.foot{color:var(--muted);font-size:12px}
+.cap{color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.55px}
+.refresh{border-radius:50%;height:38px;width:38px;background:var(--panel);border:1px solid var(--line)}
+.refresh .icon{width:21px;height:21px}
+.tabs,.switch{gap:2px;background:var(--tab);padding:4px;border-radius:14px}
+.tabs{margin-top:18px}
+.tabs button,.switch button{flex:1;color:var(--muted);font-weight:600;min-height:34px;font-size:13px;border-radius:11px}
+.tabs button[aria-pressed=true],.switch button[aria-pressed=true]{color:var(--accent);background:var(--selected);box-shadow:0 2px 6px #00172622,inset 0 0 0 1px var(--line)}
+.switch{padding:3px;border-radius:11px}
+.switch button{min-width:33px;min-height:27px;font-size:12px;border-radius:8px}
+.hero{position:relative;padding:16px 0 19px;min-height:174px;gap:0}
+.stream{position:absolute;inset:0 -10%;width:120%;height:100%;pointer-events:none;color:var(--sky);opacity:.2;z-index:-1}
+.reading{min-width:0;flex:1;position:relative}
+.reading .when{color:var(--muted);font-weight:600;font-size:13px}
+.value{font-size:clamp(38px,13cqw,61px);letter-spacing:-.065em;font-weight:650;line-height:1.16;white-space:nowrap;margin:5px 0}
+.value.wide{font-size:clamp(23px,8cqw,44px)}
+.value.long{font-size:clamp(28px,10cqw,52px)}
+.value span{color:var(--accent);font-size:.46em;letter-spacing:-.04em}
+.secondary{font-size:17px;font-weight:550;letter-spacing:-.4px}
+.delta{margin-top:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+.badge,.chip{font-size:12px;padding:4px 8px;border-radius:30px;font-weight:600;white-space:nowrap}
+.good{color:var(--accent);background:#22dec414}
+.bad{color:var(--danger);background:#f64b6615}
+.warn{color:var(--warn);background:#ffb93012}
+.unknown{color:var(--muted);background:var(--panel)}
+.gauge{width:37%;text-align:center;max-width:180px;color:var(--accent);position:relative}
+.drop{width:100%;max-width:128px;display:block;margin:auto;filter:drop-shadow(0 6px 11px #13cde43b)}
+.gauge small{display:block;font-size:11px;line-height:1.2}
+.gauge b{font-size:15px;letter-spacing:-.35px}
+@keyframes tide{to{transform:translateX(-64px)}}
+.swell{animation:tide 6s linear infinite}.back{animation:tide 4s linear infinite reverse}
+.chart{position:relative;background:var(--panel);border:1px solid var(--line);padding:12px 14px 10px;border-radius:19px}
+.chart strong{font-size:13px;letter-spacing:-.2px}
+.plot{display:flex;position:relative;height:112px;margin:12px 0 0}
+.grid{position:absolute;inset:0 0 23px;pointer-events:none;border-block:1px dashed var(--line)}
+.grid:before{content:'';position:absolute;inset:50% 0 auto;border-top:1px dashed var(--line)}
+.col{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;z-index:1}
+.col span{display:block;color:var(--muted);font-size:11px;height:23px;line-height:30px}
+.col i{width:51%;max-width:26px;min-height:3px;border-radius:7px 7px 3px 3px;display:block;
+ background:linear-gradient(0deg,#2382ef66,#45ccffba);box-shadow:inset 0 1px #c5f8ff66}
+.light .col i{background:linear-gradient(0deg,#449ff266,#128acc)}
+.col.hot i,.col:hover i,.col:focus-visible i,.col.picked i{background:linear-gradient(0deg,#00a9cd, #66ffe2);box-shadow:0 0 17px #25eacf25}
+.col.hot span,.col.picked span{color:var(--accent);font-weight:700}
+.col i.na{height:3px;background:var(--line);box-shadow:none}
+.col i.zero{height:3px;background:var(--sky)}
+.col i.future{height:3px;background:transparent;box-shadow:none}
+.plot.dense i{width:66%}.dense span{font-size:10px}
+.trend{position:absolute;inset:0 0 23px;width:100%;height:calc(100% - 23px);pointer-events:none;z-index:2;overflow:visible}
+.tip{pointer-events:none;position:absolute;top:-9px;z-index:3;transform:translateX(-50%);white-space:nowrap;background:var(--fg);color:var(--bg);font-size:12px;font-weight:650;border-radius:9px;padding:6px 9px;box-shadow:0 4px 12px #0002}
+.chartNote{margin-top:6px;text-align:center;color:var(--muted);font-size:11px}
+.empty{color:var(--muted);padding:27px 0;text-align:center}.empty button{display:block;color:var(--accent);margin:10px auto 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0 10px}
+.pair>button{text-align:left;min-width:0}
+.pair>button+button{border-left:1px solid var(--line);padding-left:16px}
+.pair strong{display:block;font-size:clamp(16px,5cqw,22px);font-weight:620;letter-spacing:-.55px;margin:4px 0 0}
+.pair .estimate strong{color:var(--accent)}
+.track{height:6px;border-radius:12px;overflow:hidden;background:var(--line)}
+.track i{display:block;height:100%;background:linear-gradient(90deg,#238dfa,#44e9d1);border-radius:inherit}
+.status{flex-wrap:wrap;gap:6px;margin-top:16px}
+.chip{gap:5px;flex-grow:1;justify-content:center;min-height:31px;font-size:11.5px}
+.chip .icon{width:15px;height:15px}
+.issue{margin-top:8px;width:100%;border-radius:12px;justify-content:flex-start;padding:8px 10px;display:flex;align-items:center;gap:7px;text-align:left;font-size:12px}
+.issue b{margin-left:auto;white-space:nowrap}
+.foot,details{margin-top:15px;border-top:1px solid var(--line);padding-top:12px}
+.foot{flex-wrap:wrap;gap:5px}
+.foot button{font-size:11.5px}
+.foot strong{color:var(--fg);font-weight:550}
+summary{list-style:none;font-size:13px;color:var(--muted);font-weight:550}
+summary::-webkit-details-marker{display:none}
+details[open] summary .icon{transform:rotate(180deg)}
+.metric{width:100%;font-size:13px;border-bottom:1px solid var(--line);padding:10px 0;text-align:left}
+.metric small{display:block;margin-top:1px}
+.metric b{text-align:right}
+.sync{font-size:12px;color:var(--muted);margin:10px 0 2px}
+.compact .hero{min-height:130px;padding:10px 0}.compact .drop{max-width:80px}
+.compact .chart,.compact .summary,.compact .foot{display:none}
+.compact .status{margin-top:2px}
+@container (max-width:350px){
+ .tabs button,.chip{font-size:11px}.tabs{margin-top:12px}.hero{min-height:153px}
+ .cap{letter-spacing:.8px}.chart{padding:10px}.pair{gap:8px}.pair>button+button{padding-left:9px}
+ .name b{font-size:17px}.brand{width:39px;height:39px}.status{gap:4px}
+ .delta{gap:4px;font-size:10px}.issue{font-size:11px}.gauge small{font-size:10px}
+}
+@container (min-width:560px){
+ .overview{display:grid;grid-template-columns: .95fr 1.15fr;align-items:center;gap:20px;margin-top:15px}
+ .hero{min-height:194px}.value{font-size:clamp(38px,7cqw,61px)}.value.long{font-size:clamp(27px,5cqw,46px)}.value.wide{font-size:clamp(23px,4cqw,36px)}
+ .compact .overview{display:block;margin:0}.compact .gauge{display:flex;align-items:center;gap:8px}.compact .drop{margin:0}
+ .status .chip{flex-grow:0;padding-inline:16px}.pair{margin-top:12px}
+}
+@media(prefers-reduced-motion:reduce){.swell,.back{animation:none}}
+`;
+
+function localDay(value,zone) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  return new Intl.DateTimeFormat("sv-SE",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
+}
+const ratioOf = (amount,total) => amount==null || !(total>0) ? null : amount/total;
+const asVolume = (amount,unit) => amount==null ? null : unit==="L" ? amount*1000 : amount;
+const when = (d,lang,options) => d ? new Date(d+"T12:00:00Z").toLocaleDateString(lang,{timeZone:"UTC", ...options}) : "—";
+const fmt = (n,lang,precision=0) => n==null ? "—" : n.toLocaleString(lang,{minimumFractionDigits:precision,maximumFractionDigits:precision});
+const amount = (n,unit,lang) => n==null ? "—" : `${fmt(n,lang,unit==="€"?2:unit==="m³"?3:0)} ${unit}`;
+const keys = ["daily","weekly","monthly","yearly"];
+const metrics = ["average_7d","average_30d","average_90d","average_weekday","average_weekend","max_day","min_day","max_month","min_month","previous_year"];
+
+class VeoliaCard extends HTMLElement {
+  static getConfigElement() { return document.createElement(TAG+"-editor"); }
+  static getStubConfig() { return {type:"custom:"+TAG,period:"day",theme:"auto"}; }
+  constructor() {
+    super();
+    this.attachShadow({mode:"open"});
+    this.shadowRoot.innerHTML=`<style>${css}</style><ha-card></ha-card>`;
+    this.root=this.shadowRoot.querySelector("ha-card");
+    this.root.addEventListener("click",event=>this.action(event));
+    for (const type of ["pointerover","focusin"]) {
+      this.root.addEventListener(type,e=>{
+        const col=e.target.closest(".col");
+        if (col) this.pick(col);
+      });
+    }
+    this.root.addEventListener("pointermove",e=>{
+      if (e.pointerType!=="touch" || !e.target.closest(".plot")) return;
+      const col=this.shadowRoot.elementFromPoint(e.clientX,e.clientY)?.closest(".col");
+      if (col) this.pick(col);
+    });
+    this.root.addEventListener("keydown",event=>{
+      const col=event.target.closest(".col");
+      if (!col) return;
+      if (event.key==="Escape") this.clearTip();
+      if (event.key==="ArrowLeft" || event.key==="ArrowRight") {
+        event.preventDefault();
+        const next=event.key==="ArrowLeft"?col.previousElementSibling:col.nextElementSibling;
+        if (next?.matches(".col")) next.focus();
+      }
+    });
+  }
+  setConfig(config) {
+    const reset = !this.cfg || config.period!==this.cfg.period || config.meter!==this.cfg.meter;
+    if (reset) this.tab=Math.max(0,periods.indexOf(config.period));
+    if (reset || this.cfg.unit!==config.unit) this.unit=units.includes(config.unit)?config.unit:null;
+    this.cfg={...config};
+    this.snapshot=null;
+    if (this.h) this.update();
+  }
+  getCardSize() { return this.cfg?.compact?7:13; }
+  getGridOptions() { return {columns:12,rows:"auto",min_columns:6}; }
+  connectedCallback() {
+    if (this.h && this.cfg) this.update();
+  }
+  disconnectedCallback() {
+    clearTimeout(this.timer);
+    this.message="";
+    this.snapshot=null;
+  }
+  set hass(value) {
+    this.h=value;
+    if (this.cfg && this.isConnected) this.update();
+  }
+  update() {
+    const h=this.h;
+    this.lang=language(h);
+    this.t=labels[this.lang];
+    this.zone=h.config?.time_zone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const dark=this.cfg.theme==="dark" || (this.cfg.theme!=="light" && (h.themes?.darkMode ?? matchMedia("(prefers-color-scheme:dark)").matches));
+    if (!this.groups || this.registry!==h.entities || this.registryDevices!==h.devices || !this.ids || !h.states[this.ids.daily]) {
+      this.groups=meters(h);
+      this.registry=h.entities;
+      this.registryDevices=h.devices;
+    }
+    this.sub=String(this.cfg.meter || (this.groups.size===1?[...this.groups.keys()][0]:""));
+    this.ids=this.groups.get(this.sub);
+    const snapshot=[this.lang,dark,this.zone,this.sub,this.groups.size,...Object.values(this.ids||{}).map(id=>h.states[id])];
+    if (this.snapshot && snapshot.length===this.snapshot.length && snapshot.every((v,i)=>v===this.snapshot[i])) return;
+    this.snapshot=snapshot;
+    this.root.className=`${dark?"dark":"light"}${this.cfg.compact?" compact":""}`;
+    if (!this.ids) {
+      this.request=null;
+      this.rows=null;
+      this.root.innerHTML=`<div class="empty">${this.groups.size?this.t.choose:this.t.none}</div>`;
+      return;
+    }
+    const stamp=this.attr("daily","date_releve") || this.attr("index","date_releve");
+    this.latest=/^\d{4}-\d{2}-\d{2}$/.test(stamp) && Number.isFinite(Date.parse(stamp)) ? stamp : null;
+    this.today=localDay(Date.now(),this.zone);
+    this.render();
+  }
+  state(key) { return this.h.states[this.ids[key]]?.state; }
+  num(key) { return number(this.state(key)); }
+  attr(key,name) { return this.h.states[this.ids[key]]?.attributes?.[name]; }
+  async loadHistory() {
+    if (!this.latest || this.cfg.compact) return;
+    const sub=this.sub, sync=this.state("last_sync");
+    const key=[sub,this.latest,sync,this.zone,this.state("water_price"),this.state("yearly_cost"),this.state("monthly_cost")].join("|");
+    if (this.request===key) return;
+    this.request=key;
+    this.historyError=false;
+    this.rows=null;
+    const water=`veolia_compteur:eau_${sub}`,cost=`veolia_compteur:cout_${sub}`;
+    // Include a day on either side. Group by HA's calendar, not the browser timezone.
+    const start=shift(this.latest.slice(0,4)+"-01-01",-15);
+    try {
+      const data=await this.h.callWS({
+        type:"recorder/statistics_during_period",statistic_ids:[water,cost],
+        period:"day",types:["state"],start_time:start+"T00:00:00Z",
+        end_time:shift(this.latest,2)+"T00:00:00Z",
+      });
+      if (this.request!==key) return;
+      const rows=new Map();
+      const dateFmt=new Intl.DateTimeFormat("sv-SE",{timeZone:this.zone,year:"numeric",month:"2-digit",day:"2-digit"});
+      for (const id of [water,cost]) {
+        for (const row of data[id] || []) {
+          const d=dateFmt.format(new Date(row.start));
+          if (d>this.latest) continue;
+          if (!rows.has(d)) rows.set(d,{});
+          rows.get(d)[id===water?"L":"€"]=number(row.state);
+        }
+      }
+      this.rows=rows;
+    } catch {
+      if (this.request!==key) return;
+      this.historyError=true;
+    }
+    if (this.isConnected && this.ids) this.renderChart();
+  }
+  series() {
+    const d=this.latest, lang=this.lang, u=this.chosen;
+    const read=day=>{
+      const v=this.rows.get(day)?.[u==="€"?"€":"L"];
+      return v==null?null:u==="m³"?v/1000:v;
+    };
+    if (this.tab===3) {
+      const year=d.slice(0,4);
+      return Array.from({length:12},(_,i)=>{
+        const start=`${year}-${pad(i+1)}-01`;
+        let total=0,days=0,expected=0;
+        for (let date=start;date<=d && date.slice(0,7)===start.slice(0,7);date=shift(date,1)) {
+          expected++;
+          const v=read(date);
+          if (v!=null) {total+=v;days++;}
+        }
+        return {value:days?total:null,partial:days<expected,future:start>d,
+          label:when(start,lang,{month:"narrow"}),name:when(start,lang,{month:"long"})};
+      });
+    }
+    const mon=shift(d,-((new Date(d+"T12:00:00Z").getUTCDay()+6)%7));
+    const start=this.tab===0?shift(d,-6):this.tab===1?mon:d.slice(0,7)+"-01";
+    const count=this.tab===2?new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7),0)).getUTCDate():7;
+    return Array.from({length:count},(_,i)=>{
+      const date=shift(start,i);
+      const label=this.tab===1?when(date,lang,{weekday:"short"}).replace(".",""):
+        this.tab!==2 || i===0 || (i+1)%5===0 ? String(+date.slice(-2)):"";
+      return {value:read(date),previous:this.tab===1?read(shift(date,-7)):null,
+        label,name:when(date,lang,{day:"numeric",month:"short"}),future:date>d};
+    });
+  }
+  renderChart() {
+    const box=this.root.querySelector(".graph");
+    if (!box) return;
+    const t=this.t;
+    if (!this.latest || this.historyError || !this.rows) {
+      box.innerHTML=this.historyError || !this.latest?`<div class="empty">${t.noHistory}${this.historyError?`<button data-action="retry">${t.retry}</button>`:""}</div>`:`<div class="empty">${t.loading}</div>`;
+      return;
+    }
+    const data=this.series();
+    if (!data.some(p=>p.value!=null)) {
+      box.innerHTML=`<div class="empty">${t.noHistory}<button data-action="retry">${t.retry}</button></div>`;
+      return;
+    }
+    const peak=Math.max(0.001,...data.flatMap(p=>[p.value||0,p.previous||0]));
+    const last=data.findLastIndex(p=>p.value!=null);
+    const compare=this.tab===1 && data.some(p=>p.previous!=null);
+    const curve=compare?data.map((p,i)=>{
+      if (p.previous==null) return "";
+      return `${i && data[i-1].previous!=null?"L":"M"}${(i+.5)*100/data.length} ${98-88*p.previous/peak}`;
+    }).join(" "):"";
+    box.innerHTML=`<div class="plot ${data.length>12?"dense":""}" aria-label="${t.stats}">
+      <div class="grid"></div>${data.map((p,i)=>{
+        const text=`${p.name} · ${p.value==null?"—":amount(p.value,this.chosen,this.lang)}${p.partial?" · "+t.partial:""}`;
+        const kind=p.future?"future":p.value==null?"na":p.value===0?"zero":"";
+        return `<button class="col ${i===last?"hot":""}" data-point="${i}" aria-label="${escape(text)}" ${p.future?"disabled":""}>
+          <i class="${kind}" ${kind?"":`style="height:${Math.max(3,78*p.value/peak)}px"`}></i><span>${p.label}</span></button>`;
+      }).join("")}
+      ${curve?`<svg class="trend" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="none" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" opacity=".8" d="${curve}"/></svg>`:""}
+      <div class="tip" hidden></div></div>
+      <div class="chartNote">${compare?"┄ "+t.previous:this.tab>1?t.stats+" · Home Assistant":t.help}</div>`;
+    const plot=box.querySelector(".plot");
+    plot.addEventListener("pointerleave",e=>{ if (e.pointerType==="mouse") this.clearTip(); });
+    plot.addEventListener("focusout",()=>this.clearTip());
+  }
+  clearTip() {
+    this.root.querySelector(".picked")?.classList.remove("picked");
+    const tip=this.root.querySelector(".tip");
+    if (tip) tip.hidden=true;
+  }
+  pick(col) {
+    if (col.disabled) return;
+    this.clearTip();
+    const tip=this.root.querySelector(".tip");
+    if (!tip) return;
+    col.classList.add("picked");
+    tip.textContent=col.getAttribute("aria-label");
+    tip.hidden=false;
+    const half=tip.offsetWidth/2;
+    tip.style.left=`${Math.max(half,Math.min(col.offsetLeft+col.offsetWidth/2,col.parentElement.clientWidth-half))}px`;
+  }
+  action(event) {
+    const button=event.target.closest("button");
+    if (!button || button.disabled) { this.clearTip(); return; }
+    const {action,point,more,period,unit}=button.dataset;
+    if (point!=null) return this.pick(button);
+    if (more && this.ids[more]) {
+      this.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:this.ids[more]},bubbles:true,composed:true}));
+      return;
+    }
+    if (action==="refresh") return this.refresh();
+    if (action==="retry") this.request=null;
+    else if (period!=null) this.tab=+period;
+    else if (unit!=null) this.unit=units[+unit];
+    else return;
+    this.render();
+    if (event.detail===0) this.root.querySelector(period!=null?`[data-period="${period}"]`:`[data-unit="${unit}"]`)?.focus();
+  }
+  async refresh() {
+    if (this.busy || !this.ids.refresh) return;
+    const id=this.ids.refresh;
+    clearTimeout(this.timer);
+    this.busy=true;
+    this.message=this.t.waiting;
+    this.render();
+    try {
+      await this.h.callService("button","press",{entity_id:id});
+      this.message=this.t.sent;
+      this.request=null;
+    } catch { this.message=this.t.failed; }
+    this.busy=false;
+    this.render();
+    this.timer=setTimeout(()=>{this.message="";if(this.isConnected) this.render();},3500);
+  }
+  status(key,title) {
+    const value=this.state(key);
+    if (!value) return "";
+    const active=value==="on",known=value==="off" || active;
+    const kind=known?(active?"bad":"good"):"unknown";
+    const state=known?(active?this.t.alert:this.t.normal):"—";
+    const caption=value==="off"?(key==="high_usage"?this.t.noHigh:this.t.noLeak):title;
+    return `<button class="chip ${kind}" data-more="${key}" aria-label="${title} : ${state}">
+      ${icon(!known?"help-circle-outline":active?"alert-circle-outline":"check-circle-outline")}${caption}${known?"":" · —"}</button>`;
+  }
+  details() {
+    const t=this.t;
+    const lines=metrics.map((key,i)=>{
+      const day=this.attr(key,"date_releve") || (this.attr(key,"mois")?this.attr(key,"mois")+"-01":null);
+      const date=day && Number.isFinite(Date.parse(day))?when(day,this.lang,{day:i<7?"numeric":undefined,month:"long"}):"";
+      const value=this.num(key);
+      const str=i<5?(value==null?"—":`${fmt(value,this.lang,2)} L/${this.lang==="fr"?"j":"d"}`):amount(value,i<7?"L":"m³",this.lang);
+      return `<button class="metric row" data-more="${key}"><span>${t.metrics[i]}${date?`<small>${date}</small>`:""}</span><b>${str}</b></button>`;
+    }).join("");
+    const last=new Date(this.state("last_sync"));
+    const sync=Number.isFinite(last.getTime())?last.toLocaleString(this.lang,{timeZone:this.zone,month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"—";
+    return `${lines}<button class="sync" data-more="last_sync">${t.sync} · ${sync}</button>`;
+  }
+  render() {
+    if (!this.ids) return;
+    const {t,lang,tab,latest}=this;
+    const wasOpen=this.root.querySelector("details")?.open;
+    const key=keys[tab], unit=this.chosen=this.unit || (tab?"m³":"L");
+    const isYear=tab===3, money=unit==="€";
+    const volume=this.num(key), cost=this.num(key+"_cost");
+    const m3=volume==null?null:tab?volume:volume/1000;
+    const main=money?cost:asVolume(m3,unit);
+    const mainText=main==null?"—":fmt(main,lang,money?2:unit==="L"?0:3);
+    const other=money?amount(volume,tab?"m³":"L",lang):amount(cost,"€",lang);
+    const changeKey=["day_change","weekly_change","monthly_change","year_change"][tab];
+    const delta=this.num(changeKey);
+    const base=isYear?"yearly":"monthly", prediction=isYear?"forecast_year":"forecast_month";
+    const ratio=ratioOf(this.num(base),this.num(prediction));
+    const level=tab===0?ratioOf(volume,number(this.attr("high_usage","seuil_l"))):
+      tab===1?ratioOf(volume,this.num("previous_week")):ratio;
+    const diffKey=isYear?"year_delta":"month_delta", diff=this.num(diffKey);
+    const whenRead=when(latest,lang,{day:"numeric",month:"short"});
+    const periodText=[
+      when(latest,lang,{day:"numeric",month:"long"}),
+      latest?`${when(shift(latest,-((new Date(latest+"T12:00:00Z").getUTCDay()+6)%7)),lang,{day:"numeric",month:"short"})} – ${whenRead}`:"—",
+      when(this.today,lang,{month:"long",year:"numeric"}),this.today.slice(0,4),
+    ][tab];
+    const price=this.num("water_price");
+    const unitBar=`<div class="switch">${units.map((u,i)=>`<button data-unit="${i}" aria-pressed="${unit===u}">${u}</button>`).join("")}</div>`;
+    const title=this.cfg.title || t.water;
+    const subtitle=this.message || `${t.read} · ${whenRead}`;
+    const summary=(k,text,style)=>`<button class="${style}" data-more="${k}${money?"_cost":""}">
+      <span class="small">${text}</span><strong>${amount(this.num(money?k+"_cost":k),money?"€":"m³",lang)}</strong>
+      <small>${amount(this.num(money?k:k+"_cost"),money?"m³":"€",lang)}</small></button>`;
+    this.root.innerHTML=`
+      <header><div class="brand">${logo}</div>
+        <div class="name"><b>${escape(title)}</b><div class="small" role="status">${escape(subtitle)}</div></div>
+        ${this.cfg.compact?unitBar:'<span class="cap">Veolia</span>'}
+        <button class="refresh" data-action="refresh" title="${t.refresh}" aria-label="${t.refresh}" ${this.busy || !this.ids.refresh || this.state("refresh")==="unavailable"?"disabled":""}>${icon("refresh")}</button>
+      </header>
+      <nav class="tabs">${periods.map((p,i)=>`<button data-period="${i}" aria-pressed="${i===tab}">${t[p]}</button>`).join("")}</nav>
+      <div class="overview">
+      <section class="hero row">
+        <svg class="stream" viewBox="0 0 400 170" preserveAspectRatio="none" aria-hidden="true">
+          ${Array.from({length:12},(_,i)=>`<path d="M0 ${152+i*2} C190 ${178-i*5},245 ${36+i*11},400 ${94-i*6}" stroke="currentColor" fill="none" stroke-width=".6"/>`).join("")}
+        </svg>
+        <div class="reading">
+          <div class="when">${periodText}</div>
+          <button data-more="${key}${money?"_cost":""}" class="value ${mainText.length>8?"wide":mainText.length>5?"long":""}">${mainText} <span>${unit}</span></button>
+          <div class="secondary"><button data-more="${key}${money?"":"_cost"}" title="${money?t.actual:t.cost}">${other}</button></div>
+          ${delta==null?"":`<button class="delta" data-more="${changeKey}"><span class="badge ${delta>0?"warn":"good"}">${delta>0?"↗ +":delta<0?"↘ ":""}${fmt(delta,lang,2)} %</span>${money?t.volume+" · ":""}${t.compare[tab]}</button>`}
+        </div>
+        <div class="gauge">${droplet(level)}${level==null?"":`<div><b>${fmt(level*100,lang)} %</b><small>${tab===0?t.threshold:tab===1?t.prior:t.projected}</small></div>`}</div>
+      </section>
+      ${this.cfg.compact?"":`<section class="chart"><div class="row"><strong>${t.charts[tab]}</strong>${unitBar}</div><div class="graph"></div></section>`}
+      </div>
+      ${this.cfg.compact?"":`<section class="summary"><div class="pair">
+        ${summary(base,isYear?t.annual:t.current,"actual")}
+        ${summary(prediction,t.forecast,"estimate")}</div>
+        ${ratio==null?"":`<div class="track" title="${fmt(ratio*100,lang)} % ${t.projected}"><i style="width:${Math.min(100,ratio*100)}%"></i></div>`}
+      </section>`}
+      <div class="status">
+        ${this.status("suspected_leak",t.leak)}${this.status("high_usage",t.high)}
+        ${this.state("away_usage")==="on"?this.status("away_usage",t.away):""}
+        ${this.state("reading_overdue")==="on"?this.status("reading_overdue",t.overdue):""}
+      </div>
+      ${diff || this.state("consistency_problem")==="on"?`<button class="issue warn" data-more="${diff?diffKey:"consistency_problem"}">
+        ${icon("information-outline")}${diff?(isYear?t.yearGap:t.monthGap):t.mismatch}
+        ${diff?`<b>${diff>0?"+":""}${amount(diff,"L",lang)}</b>`:""}</button>`:""}
+      <div class="foot">
+        <button data-more="index">${t.index} &nbsp;<strong>${amount(this.num("index"),"m³",lang)}</strong></button>
+        <button data-more="water_price">${t.rate} &nbsp;<strong>${price==null?"—":fmt(price,lang,4)+" €/m³"}</strong></button>
+      </div>
+      <details ${wasOpen?"open":""}><summary>${t.more}${icon("chevron-down")}</summary>${this.details()}</details>`;
+    this.loadHistory();
+    this.renderChart();
+  }
+}
+
+class VeoliaEditor extends HTMLElement {
+  setConfig(config) {this.config=config; this.draw();}
+  set hass(h) {this.h=h; this.draw();}
+  draw() {
+    if (!this.h || !this.config) return;
+    const lang=language(this.h),t=labels[lang];
+    if (!this.form) {
+      this.form=document.createElement("ha-form");
+      this.form.addEventListener("value-changed",e=>{
+        e.stopPropagation();
+        const config={...this.config,...e.detail.value};
+        for (const k of ["unit","meter"]) if (config[k]==="auto") delete config[k];
+        this.dispatchEvent(new CustomEvent("config-changed",{detail:{config},bubbles:true,composed:true}));
+      });
+      this.append(this.form);
+    }
+    this.form.hass=this.h;
+    if (this.lang!==lang || this.registry!==this.h.entities) {
+      this.lang=lang;
+      this.registry=this.h.entities;
+      const select=(name,values)=>({name,selector:{select:{mode:"dropdown",options:values.map(value=>({value,label:t[value]||value}))}}});
+      this.form.computeLabel=field=>field.name==="unit"?t.variant:t[field.name];
+      this.form.schema=[
+        {name:"title",selector:{text:{}}},
+        select("meter",["auto",...meters(this.h).keys()]),
+        select("period",periods),select("unit",["auto",...units]),
+        select("theme",["auto","light","dark"]),{name:"compact",selector:{boolean:{}}},
+      ];
+    }
+    if (this.last!==this.config) {
+      this.last=this.config;
+      this.form.data={title:t.water,period:"day",meter:"auto",unit:"auto",theme:"auto",compact:false,...this.config};
+    }
+  }
+}
+if (!customElements.get(TAG)) {
+  customElements.define(TAG+"-editor",VeoliaEditor);
+  customElements.define(TAG,VeoliaCard);
+  window.customCards=window.customCards || [];
+  window.customCards.push({type:TAG,name:"Veolia Compteur",preview:true,description:`Eau · Water · ${VERSION}`});
+}

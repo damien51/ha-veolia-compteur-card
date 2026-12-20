@@ -1,0 +1,7 @@
+{
+  "name": "Veolia Compteur Card",
+  "filename": "ha-veolia-compteur-card.js",
+  "render_readme": true,
+  "country": "FR",
+  "homeassistant": "2026.12.0"
+}
