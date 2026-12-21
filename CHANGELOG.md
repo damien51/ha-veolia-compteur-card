@@ -2,6 +2,9 @@
 
 ## En développement
 
+- Conversion des volumes selon l’unité de chaque capteur d’eau dans Home Assistant.
+- Masquage des anciens cumuls lors du changement de mois et indication des mois manquants dans la vue annuelle.
+
 - Ajout du mode discret pour les écrans partagés, désactivé par défaut.
 - Vérification du rattachement à l’appareil pour les finances et le bouton d’actualisation.
 - Exécution des tests de la carte dans GitHub Actions.

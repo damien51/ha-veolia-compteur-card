@@ -139,9 +139,9 @@ test("local midnight updates the calendar even if entity states are unchanged",(
 function finances(fields={},schedule,language="fr",attributes={}) {
   const h=home();
   h.language=language;
-  addMeter(h,"a","100","90");
+  const ids=addMeter(h,"a","100","90");
   for (const [key,value] of Object.entries(fields)) {
-    const id=`sensor.a_veolia_compteur_100_${key}`;
+    const id=ids[key] || `sensor.a_veolia_compteur_100_${key}`;
     h.entities[id]={device_id:"a",translation_key:key};
     h.states[id]={state:String(value),attributes:{...(key==="plan_total"?{schedule}:{}),...attributes[key]}};
   }
@@ -493,4 +493,84 @@ test("finance and refresh require a matching device and reject other platforms",
   assert.ok(c.ids.daily);
   assert.equal(c.ids.refresh,undefined);
   assert.equal(c.ids.invoice_amount,undefined);
+});
+
+test("converted HA water units keep readings, thresholds, costs and summaries consistent",()=>{
+  clock.instant="2026-06-15T12:00:00Z";
+  const c=finances({daily:0.12,index:12345,weekly:870,previous_week:1000,monthly:2000,
+    forecast_month:4,yearly:10000,forecast_year:20000,daily_cost:0.52,high_usage:"on"},undefined,"fr",{
+    daily:{unit_of_measurement:"m³",date_releve:"2026-06-14"},
+    high_usage:{seuil_l:150},index:{unit_of_measurement:"L"},
+    weekly:{unit_of_measurement:"L"},previous_week:{unit_of_measurement:"L"},
+    monthly:{unit_of_measurement:"L"},forecast_month:{unit_of_measurement:"m³"},
+    yearly:{unit_of_measurement:"L"},forecast_year:{unit_of_measurement:"L"},
+  });
+  c.setConfig({...c.cfg,period:"day"});
+  assert.match(c.root.innerHTML,/>120 <span>L/);
+  assert.match(c.root.innerHTML,/80 %/);
+  assert.match(c.root.innerHTML,/0,52 €/);
+  assert.match(c.root.innerHTML,/12,345 m³/);
+  assert.match(c.root.innerHTML,/2,000 m³/);
+  c.setConfig({...c.cfg,period:"week"});
+  assert.match(c.root.innerHTML,/>0,870 <span>m³/);
+  assert.match(c.root.innerHTML,/87 %/);
+  c.setConfig({...c.cfg,period:"year",unit:"L"});
+  assert.match(c.root.innerHTML,/>10\s000 <span>L/);
+  assert.match(c.root.innerHTML,/50 %/);
+  assert.match(c.root.innerHTML,/20,000 m³/);
+});
+
+test("US water units convert once and unknown units never appear as litres",()=>{
+  for (const [unit,litres] of [["gal",3.785411784],["ft³",28.316846592],["CCF",2831.6846592],["MCF",28316.846592]]) {
+    const c=finances({daily:1},undefined,"en",{daily:{unit_of_measurement:unit}});
+    assert.equal(c.num("daily"),litres);
+  }
+  assert.equal(finances({daily:1},undefined,"fr",{daily:{unit_of_measurement:"unknown"}}).num("daily"),null);
+  assert.equal(finances({daily:0}).num("daily"),0);
+});
+
+test("month and year hide stale totals and forecasts across local midnight",()=>{
+  for (const [day,next] of [["2026-06-30","2026-07-01"],["2026-12-31","2027-01-01"]]) {
+    clock.instant=day+"T19:00:00Z";
+    const attrs={mois_reference:day.slice(0,7)};
+    const c=finances({monthly:7.45,monthly_cost:29.8,forecast_month:8,forecast_month_cost:32,
+      yearly:80,yearly_cost:320,forecast_year:144,monthly_change:10,daily:120},undefined,"fr",
+      {monthly:attrs,yearly:attrs,daily:{date_releve:day}});
+    c.setConfig({...c.cfg,period:"month"});
+    assert.match(c.root.innerHTML,/7,450/);
+    clock.instant=day+"T23:30:00Z";
+    c.hass=c.h;
+    assert.equal(c.today,next);
+    for (const period of ["month","year","day"]) {
+      c.setConfig({...c.cfg,period});
+      assert.doesNotMatch(c.root.innerHTML,/7,450|29,80|8,000|32,00|80,000|320,00|144,000|10,00 %/);
+      if (period==="day") assert.match(c.root.innerHTML,/>120 <span>L/);
+      else assert.match(c.root.innerHTML,/En attente du cumul Veolia/);
+    }
+    const id=c.ids.monthly;
+    c.hass={...c.h,states:{...c.h.states,[id]:{state:"0",attributes:{mois_reference:next.slice(0,7)}}}};
+    c.setConfig({...c.cfg,period:"month"});
+    assert.match(c.root.innerHTML,/>0,000 <span>m³/);
+  }
+});
+
+test("older integrations use last sync or reading day to reject prior month data",()=>{
+  clock.instant="2026-07-01T10:00:00Z";
+  const attrs={daily:{date_releve:"2026-06-30"}};
+  for (const sync of [undefined,"2026-06-30T14:00:00Z","2026-06-30T23:00:00Z"]) {
+    const c=finances({daily:120,monthly:7.45,last_sync:sync},undefined,"fr",attrs);
+    c.setConfig({...c.cfg,period:"month"});
+    assert.equal(c.num("monthly"),sync?.includes("23:00")?7.45:null);
+  }
+});
+
+test("missing months are named in the annual view in both languages",()=>{
+  clock.instant="2026-03-04T10:00:00Z";
+  for (const lang of ["fr","en"]) {
+    const c=finances({yearly:"unknown",monthly:0.4},undefined,lang,
+      {yearly:{mois_reference:"2026-03",mois_manquants:[2]}});
+    c.setConfig({...c.cfg,period:"year"});
+    assert.match(c.root.innerHTML,lang==="fr"?/Cumuls Veolia manquants · févr/:/Missing Veolia totals · Feb/);
+    assert.equal(c.num("monthly"),0.4);
+  }
 });

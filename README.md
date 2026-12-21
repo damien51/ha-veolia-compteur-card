@@ -84,6 +84,10 @@ L’affichage des finances et le bouton d’actualisation nécessitent que Home 
 
 ## Comprendre l’affichage
 
+La carte lit l’unité des capteurs d’eau avant de convertir les volumes en litres ou en m³. Les statistiques journalières Veolia sont déjà en litres. Si une unité de capteur est inconnue, la valeur est remplacée par un tiret.
+
+Au changement de mois, la carte attend les nouveaux cumuls en utilisant le fuseau horaire de Home Assistant. Avec les versions de l’intégration qui exposent `mois_reference` et `mois_manquants`, l’onglet Année indique les mois dont le cumul officiel manque. Le graphique continue d’afficher les relevés journaliers disponibles. Avec une ancienne version, la carte utilise la dernière synchronisation ou, à défaut, la date du relevé ou de mise à jour de l’entité.
+
 - **Jour** : le dernier relevé publié et les sept derniers jours. La goutte représente le pourcentage du seuil de surconsommation.
 - **Semaine** : du lundi au dimanche de la semaine du relevé. La ligne pointillée montre la semaine précédente si les données sont disponibles. La goutte compare les deux volumes hebdomadaires.
 - **Mois et année** : consommation et coût estimé de la période, avec projection en fin de période. La goutte compare la consommation à la projection, pas à un budget.

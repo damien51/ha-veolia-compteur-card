@@ -17,6 +17,7 @@ const labels = {
     noLeak:"Pas d’alerte fuite", noHigh:"Conso normale", volume:"volume", monthGap:"Écart du mois", yearGap:"Écart annuel",
     normal:"Normal", alert:"Alerte", more:"Détails du compteur", index:"Index", rate:"Tarif",
     history:"Historique", noHistory:"Historique indisponible", loading:"Chargement…",
+    pendingTotal:"En attente du cumul Veolia", missingTotals:"Cumuls Veolia manquants",
     missing:"Sans relevé", partial:"partiel", mismatch:"Historique et total Veolia différents",
     metrics:["Moyenne · 7 j","Moyenne · 30 j","Moyenne · 90 j","Lun. – ven.","Week-end",
       "Pic journalier","Minimum journalier","Mois maximal","Mois minimal","Année précédente"],
@@ -81,6 +82,7 @@ const labels = {
     noLeak:"No leak alert", noHigh:"Normal usage", volume:"volume", monthGap:"Monthly difference", yearGap:"Yearly difference",
     normal:"Normal", alert:"Alert", more:"Meter details", index:"Index", rate:"Price",
     history:"History", noHistory:"History unavailable", loading:"Loading…",
+    pendingTotal:"Waiting for the Veolia total", missingTotals:"Missing Veolia totals",
     missing:"No reading", partial:"partial", mismatch:"History differs from the Veolia total",
     metrics:["7-day average","30-day average","90-day average","Mon – Fri","Weekend",
       "Daily peak","Daily low","Peak month","Lowest month","Previous year"],
@@ -549,6 +551,16 @@ function paymentPlan(rows,today) {
     pending:pending.length,pendingAmount:sum(pending),futureAmount:sum(future)};
 }
 const keys = ["daily","weekly","monthly","yearly"];
+// Normalize converted HA water states. Recorder and alert thresholds stay in litres.
+const litresPerUnit = new Map([
+  ["L",1],["m³",1000],["m3",1000],["gal",3.785411784],
+  ["ft³",28.316846592],["CCF",2831.6846592],["MCF",28316.846592],
+]);
+const waterKeys = new Set([...keys,"index","previous_week","forecast_month","forecast_year"]);
+const monthKeys = new Set(["monthly","monthly_cost","monthly_change","month_delta",
+  "forecast_month","forecast_month_cost"]);
+const yearKeys = new Set(["yearly","yearly_cost","year_change","year_delta",
+  "forecast_year","forecast_year_cost"]);
 const metrics = ["average_7d","average_30d","average_90d","average_weekday","average_weekend","max_day","min_day","max_month","min_month","previous_year"];
 
 class VeoliaCard extends HTMLElement {
@@ -639,7 +651,30 @@ class VeoliaCard extends HTMLElement {
     this.render();
   }
   state(key) { return this.h.states[this.ids[key]]?.state; }
-  num(key) { return number(this.state(key)); }
+  periodCurrent(key) {
+    // Older releases have no period tag. Prefer the last sync over the reading date
+    // because Veolia can publish its monthly total before its daily readings.
+    const ref=this.attr(key,"mois_reference") || this.attr(yearKeys.has(key)?"yearly":"monthly","mois_reference");
+    if (ref) return ref===this.today.slice(0,7);
+    const sync=Date.parse(this.state("last_sync"));
+    const updated=Date.parse(this.h.states[this.ids[key]]?.last_updated);
+    const stamp=Number.isFinite(sync)?this.calendar.format(sync):
+      this.latest || (Number.isFinite(updated)?this.calendar.format(updated):null);
+    return !stamp || stamp.slice(0,7)===this.today.slice(0,7);
+  }
+  num(key) {
+    const value=number(this.state(key));
+    if (value==null) return null;
+    if ((monthKeys.has(key) || yearKeys.has(key)) && !this.periodCurrent(key)) return null;
+    if (key==="monthly_change" && this.latest && !this.latest.startsWith(this.today.slice(0,7))) return null;
+    if (!waterKeys.has(key)) return value;
+    const unit=this.attr(key,"unit_of_measurement");
+    if (!unit) return value;
+    const factor=litresPerUnit.get(unit);
+    if (!factor) return null;
+    const converted=value * (factor / (key==="daily"?1:1000));
+    return Number.isFinite(converted)?converted:null;
+  }
   attr(key,name) { return this.h.states[this.ids[key]]?.attributes?.[name]; }
   attrs(key) { return this.h.states[this.ids[key]]?.attributes || {}; }
   async loadHistory() {
@@ -1044,6 +1079,14 @@ class VeoliaCard extends HTMLElement {
     const ratio=ratioOf(this.num(base),this.num(prediction));
     const level=tab===0?ratioOf(volume,number(this.attr("high_usage","seuil_l"))):
       tab===1?ratioOf(volume,this.num("previous_week")):ratio;
+    const missing=this.attr("yearly","mois_manquants") ?? this.attr("yearly_cost","mois_manquants");
+    const gaps=isYear && this.periodCurrent("yearly") && Array.isArray(missing)
+      ? missing.filter(m=>Number.isInteger(m) && m>=1 && m<=+this.today.slice(5,7)):[];
+    const pending=tab>=2 && volume==null && (!this.periodCurrent(key) ||
+      (isYear?gaps.length===1 && gaps[0]===+this.today.slice(5,7) && !latest?.startsWith(this.today.slice(0,7)):
+        this.state(key)==="unknown"));
+    const notice=pending?t.pendingTotal:gaps.length?
+      t.missingTotals+" · "+gaps.map(m=>when(this.today.slice(0,4)+"-"+pad(m)+"-01",lang,{month:"short"})).join(", "):"";
     const diffKey=isYear?"year_delta":"month_delta", diff=this.num(diffKey);
     const periodText=[
       when(latest,lang,{day:"numeric",month:"long"}),
@@ -1062,6 +1105,7 @@ class VeoliaCard extends HTMLElement {
         </svg>
         <div class="reading">
           <div class="when">${periodText}</div>
+          ${notice?`<div class="small" role="status">${notice}</div>`:""}
           <button data-more="${key}${money?"_cost":""}" class="value ${mainText.length>8?"wide":mainText.length>5?"long":""}">${mainText} <span>${unit}</span></button>
           ${discreet?"":`<div class="secondary"><button data-more="${key}${money?"":"_cost"}" title="${money?t.actual:t.cost}">${other}</button></div>`}
           ${delta==null?"":`<button class="delta" data-more="${changeKey}"><span class="badge ${delta>0?"warn":"good"}">${delta>0?"↗ +":delta<0?"↘ ":""}${fmt(delta,lang,2)} %</span>${money?t.volume+" · ":""}${t.compare[tab]}</button>`}
