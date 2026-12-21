@@ -1,5 +1,5 @@
 // Veolia Compteur Card · UI and both translations share one cache version.
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const TAG = "veolia-compteur-card";
 const periods = ["day", "week", "month", "year"];
 const tabs = [...periods,"finances"];
@@ -41,6 +41,32 @@ const labels = {
     volumeHelp:"L’écart de volume exige une période datée et des relevés complets.",
     billHelp:"Le prix moyen exige une facture unique sur la même période et un volume non nul.",
     costHelp:"L’écart de coût exige une facture pour la même période, un tarif et des relevés complets.",
+    priceTitle:"Prix de l’eau et prévisions", priceReliability:"Fiabilité du prix facturé",
+    priceEstimate:"Prix moyen TTC estimé", priceExcludingFee:"Prix estimé hors abonnement",
+    priceForecast:"Tarif des prévisions dès demain", priceAnnualTitle:"Prix moyen TTC par année",
+    priceEvolution:"Évolution annuelle",
+    priceFootnote:"Factures d’eau rapprochées uniquement. Une estimation n’est pas un tarif contractuel.",
+    reliability:{confirmed:"Confirmé",estimated:"Estimé",global_estimate:"Estimation globale",unavailable:"Indisponible"},
+    priceMatch:{
+      confirmed:"Confirmé par les dates de facturation", estimated:"Estimé selon la date d’émission",
+      no_period:"Période manquante ou incomplète", no_volume:"Volume facturé nul",
+      no_invoice:"Facture indisponible", ambiguous:"Plusieurs rapprochements possibles",
+      conflict:"Dates incompatibles", credit:"Avoir ou montant nul",
+      outside_window:"Émission hors du délai de sept jours",
+    },
+    annualReason:{
+      no_data:"Aucune période disponible", unmatched:"Facture ou période sans correspondance",
+      ambiguous:"Correspondances multiples ou périodes qui se chevauchent",
+      invalid_dates:"Dates incohérentes ou futures", non_positive:"Avoir, montant nul ou volume nul",
+      missing_average:"Une moyenne annuelle manque", missing_totals:"Totaux annuels manquants ou inutilisables",
+      different_periods:"Périodes incomplètes ou non comparables",
+    },
+    forecastSource:{
+      manual:"Tarif manuel", no_base:"Base manquante", no_match:"Manuel · non rapproché",
+      missing_fee:"Manuel · abonnement requis", invalid_rate:"Manuel · prix invalide",
+      stale:"Manuel · facture ancienne", dated:"Manuel · tarif daté",
+      confirmed_bill:"Auto · facture confirmée", estimated_bill:"Auto · estimation",
+    },
   },
   en: {
     water:"Water", day:"Day", week:"Week", month:"Month", year:"Year",
@@ -78,6 +104,32 @@ const labels = {
     volumeHelp:"Volume comparison needs a dated period and complete readings.",
     billHelp:"Average price needs one matching invoice and non-zero volume.",
     costHelp:"Cost comparison needs one matching invoice, complete readings and a rate for that period.",
+    priceTitle:"Water prices and forecasts", priceReliability:"Billed price reliability",
+    priceEstimate:"Estimated average price incl. tax", priceExcludingFee:"Estimated price excl. fixed fee",
+    priceForecast:"Forecast price from tomorrow", priceAnnualTitle:"Average price incl. tax by year",
+    priceEvolution:"Annual price change",
+    priceFootnote:"Matched water invoices only. An estimate is not a contractual tariff.",
+    reliability:{confirmed:"Confirmed",estimated:"Estimated",global_estimate:"Aggregate estimate",unavailable:"Unavailable"},
+    priceMatch:{
+      confirmed:"Confirmed by billing dates", estimated:"Estimated from issue date",
+      no_period:"Missing or incomplete period", no_volume:"Zero billed volume",
+      no_invoice:"Invoice unavailable", ambiguous:"Multiple possible matches",
+      conflict:"Conflicting dates", credit:"Credit or zero amount",
+      outside_window:"Issued outside the seven-day window",
+    },
+    annualReason:{
+      no_data:"No periods available", unmatched:"Unmatched invoice or period",
+      ambiguous:"Multiple matches or overlapping periods",
+      invalid_dates:"Inconsistent or future dates", non_positive:"Credit, zero amount or zero volume",
+      missing_average:"Missing annual average", missing_totals:"Missing or unusable annual totals",
+      different_periods:"Incomplete or non-comparable periods",
+    },
+    forecastSource:{
+      manual:"Manual tariff", no_base:"Missing base tariff", no_match:"Manual · no match",
+      missing_fee:"Manual · fee required", invalid_rate:"Manual · invalid price",
+      stale:"Manual · old invoice", dated:"Manual · dated tariff",
+      confirmed_bill:"Auto · confirmed invoice", estimated_bill:"Auto · estimated match",
+    },
   },
 };
 
@@ -95,6 +147,13 @@ const financial = {
   billed_previous_year:"volume_facture_annee_precedente volume_billed_last_year",
   billed_volume_delta:"ecart_releves_moins_volume_facture readings_minus_billed_volume",
   invoice_price:"prix_moyen_facture_ttc average_billed_price_including_tax",
+  estimated_invoice_price:"prix_moyen_ttc_estime_abonnement_inclus estimated_average_price_including_tax_and_fixed_fee",
+  estimated_variable_price:"prix_ttc_estime_hors_abonnement estimated_price_including_tax_excluding_fixed_fee",
+  price_match:"fiabilite_du_prix_facture billed_price_reliability",
+  forecast_price_source:"tarif_des_previsions_a_partir_de_demain forecast_pricing_from_tomorrow",
+  billed_price_year:"prix_moyen_ttc_des_periodes_terminees_cette_annee average_price_including_tax_for_periods_ending_this_year",
+  billed_price_previous_year:"prix_moyen_ttc_des_periodes_terminees_lannee_precedente average_price_including_tax_for_periods_ending_last_year",
+  billed_price_change:"evolution_annuelle_du_prix_moyen_ttc_a_periodes_comparables evolution_annuelle_du_prix_moyen_ttc annual_change_in_average_price_including_tax_for_comparable_periods annual_change_in_average_price_including_tax",
   invoice_delta:"ecart_facture_moins_estimation invoice_minus_estimate",
   next_payment:"prochain_prelevement_prevu next_scheduled_payment",
   next_payment_date:"date_du_prochain_prelevement next_payment_date",
@@ -146,6 +205,8 @@ const suffixes = {
   ...Object.fromEntries([7,30,90].map(n=>[`average_${n}d`,`moyenne_journaliere_sur_${n}_jours ${n}_day_rolling_daily_average ${n}_day_daily_average`])),
 };
 const suffixKey = new Map(Object.entries(suffixes).flatMap(([k,v])=>v.split(" ").map(s=>[s,k])));
+const priceKeys = ["price_match","estimated_invoice_price","estimated_variable_price","forecast_price_source"];
+const annualPriceKeys = ["billed_price_year","billed_price_previous_year","billed_price_change"];
 const escape = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const number = v => v == null || String(v).trim()==="" || !Number.isFinite(+v) ? null : +v;
 const pad = n => String(n).padStart(2,"0");
@@ -327,6 +388,20 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 .finance .bar span{color:var(--muted)}
 .finance .bar .track{margin:0;height:8px}
 .finance .bar+.bar .track i{background:var(--sky);opacity:.45}
+.finance .panel.price{margin-top:13px}
+.finance .panel.price>b,.finance .annual-prices>b{display:block;margin-bottom:2px}
+.finance .price-status{flex-wrap:wrap;align-items:flex-start;row-gap:3px}
+.finance .price-status>span{min-width:0;flex:1 1 110px}
+.finance .price-status>b{white-space:normal;text-align:right}
+.finance .price-metric{align-items:flex-start;row-gap:4px}
+.finance .metric span.priceLabel{min-width:0;flex:1}
+.finance .priceMeta{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;margin-top:4px}
+.finance .metric .priceMeta .badge{white-space:normal;max-width:100%;text-align:left}
+.finance .metric .priceMeta .badge.good{color:var(--accent)}
+.finance .metric .priceMeta .badge.warn{color:var(--warn)}
+.finance .metric .priceMeta .badge.unknown{color:var(--muted)}
+.finance .metric .priceMeta .priceReason{font-size:11.5px;line-height:1.35}
+.finance .annual-prices{margin-top:13px;padding-top:11px;border-top:1px solid var(--line)}
 .finance .notice{font-size:13px;padding:12px 0;color:var(--muted)}
 .compact .finance .debit{padding:0 0 10px}
 .compact .finance .debit strong{font-size:26px}
@@ -442,6 +517,7 @@ const validDay = d => typeof d==="string" && /^\d{4}-\d{2}-\d{2}$/.test(d)
   && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10)===d;
 const shortDate = (d,lang) => validDay(d)?when(d,lang,{day:"numeric",month:"short",year:"numeric"}):"—";
 const billedVolume = (v,lang) => v==null?"—":`${v.toLocaleString(lang,{maximumFractionDigits:3})} m³`;
+const unitPrice = (n,lang) => n==null ? "—" : `${fmt(n,lang,4)} €/m³`;
 
 function paymentPlan(rows,today) {
   // An absent or incomplete schedule is not evidence that there are no payments.
@@ -548,6 +624,7 @@ class VeoliaCard extends HTMLElement {
   state(key) { return this.h.states[this.ids[key]]?.state; }
   num(key) { return number(this.state(key)); }
   attr(key,name) { return this.h.states[this.ids[key]]?.attributes?.[name]; }
+  attrs(key) { return this.h.states[this.ids[key]]?.attributes || {}; }
   async loadHistory() {
     if (!this.latest || this.cfg.compact) return;
     const sub=this.sub, sync=this.state("last_sync");
@@ -820,6 +897,46 @@ class VeoliaCard extends HTMLElement {
     }).join("");
     return `<div class="comparison"><div class="row"><b>${label}</b>${change}</div>${bars}</div>`;
   }
+  priceStatus(key,label) {
+    const {t}=this, state=this.state(key);
+    const map=key==="price_match"?t.priceMatch:t.forecastSource;
+    const known=state && Object.hasOwn(map,state);
+    const kind=known?(state==="confirmed" || state==="confirmed_bill"?"good":state==="estimated" || state==="estimated_bill"?"warn":"unknown"):"unknown";
+    const text=known?map[state]:state==="unavailable" || state==="unknown"?t.reliability.unavailable:"—";
+    return `<button class="metric row price-status" data-more="${key}">
+      <span>${label}</span><b class="badge ${kind}">${escape(text)}</b></button>`;
+  }
+  reliabilityClass(value) { return value==="confirmed"?"good":value==="estimated" || value==="global_estimate"?"warn":"unknown"; }
+  priceMetric(key,label,value) {
+    const {t}=this, attrs=this.attrs(key), rel=attrs.reliability;
+    const badge=rel && Object.hasOwn(t.reliability,rel)?`<span class="badge ${this.reliabilityClass(rel)}">${t.reliability[rel]}</span>`:"";
+    const reason=attrs.reason && Object.hasOwn(t.annualReason,attrs.reason)?t.annualReason[attrs.reason]:"";
+    const meta=badge || reason?`<span class="priceMeta">${badge}${reason?`<span class="priceReason">${reason}</span>`:""}</span>`:"";
+    return `<button class="metric row price-metric" data-more="${key}">
+      <span class="priceLabel">${label}${meta}</span><b>${value}</b></button>`;
+  }
+  pricing() {
+    if (!priceKeys.some(key=>this.ids[key])) return "";
+    const {t,lang}=this, rows=[];
+    if (this.ids.price_match) rows.push(this.priceStatus("price_match",t.priceReliability));
+    if (this.ids.estimated_invoice_price) rows.push(this.financeLine("estimated_invoice_price",t.priceEstimate,unitPrice(this.num("estimated_invoice_price"),lang)));
+    if (this.ids.estimated_variable_price) rows.push(this.financeLine("estimated_variable_price",t.priceExcludingFee,unitPrice(this.num("estimated_variable_price"),lang)));
+    if (this.ids.forecast_price_source) rows.push(this.priceStatus("forecast_price_source",t.priceForecast));
+    return `<div class="panel price"><b>${t.priceTitle}</b>${rows.join("")}<small class="note">${t.priceFootnote}</small></div>`;
+  }
+  annualPrices() {
+    if (!annualPriceKeys.some(key=>this.ids[key])) return "";
+    const {t,lang}=this, year=+this.today.slice(0,4), rows=[];
+    for (const [key,y] of [["billed_price_year",year],["billed_price_previous_year",year-1]]) {
+      if (this.ids[key]) rows.push(this.priceMetric(key,`${y}`,unitPrice(this.num(key),lang)));
+    }
+    if (this.ids.billed_price_change) {
+      const raw=this.num("billed_price_change"), change=raw==null?null:(Math.round(raw*100)/100 || 0);
+      const text=change==null?"—":change===0?`${fmt(0,lang,2)} %`:`${change>0?"↗ +":"↘ "}${fmt(change,lang,2)} %`;
+      rows.push(this.priceMetric("billed_price_change",t.priceEvolution,text));
+    }
+    return `<div class="annual-prices"><b>${t.priceAnnualTitle}</b>${rows.join("")}</div>`;
+  }
   billing() {
     const {t,lang}=this;
     const start=this.state("billed_start"),end=this.state("billed_end");
@@ -839,8 +956,10 @@ class VeoliaCard extends HTMLElement {
         ${price==null?"":`<small class="note">${t.priceHelp}</small>`}
         ${help.length?this.disclosure("help",t.compareHelp,help.map(note=>`<small>${note}</small>`).join("")):""}
       </div>
+      ${this.pricing()}
       <div class="panel annual"><b>${t.annualBills}</b>
         ${this.annualComparison("invoiced",t.invoiced)}${this.annualComparison("billed",t.billedYear)}
+        ${this.annualPrices()}
         <small class="note">${t.records}</small>
       </div></section>`;
   }

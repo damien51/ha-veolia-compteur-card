@@ -136,14 +136,14 @@ test("local midnight updates the calendar even if entity states are unchanged",(
   assert.match(c.root.innerHTML,/Factures TTC · 2027/);
 });
 
-function finances(fields={},schedule,language="fr") {
+function finances(fields={},schedule,language="fr",attributes={}) {
   const h=home();
   h.language=language;
   addMeter(h,"a","100","90");
   for (const [key,value] of Object.entries(fields)) {
     const id=`sensor.a_veolia_compteur_100_${key}`;
     h.entities[id]={device_id:"a",translation_key:key};
-    h.states[id]={state:String(value),attributes:key==="plan_total"?{schedule}:{}};
+    h.states[id]={state:String(value),attributes:{...(key==="plan_total"?{schedule}:{}),...attributes[key]}};
   }
   return card(h,"100");
 }
@@ -237,4 +237,203 @@ test("a temporary outage hides stale amounts, then restores Finances unless anot
   c.hass=up;
   assert.equal(c.tab,1);
   assert.doesNotMatch(c.root.innerHTML,/90,00 €/);
+});
+
+test("prices, estimates, reliability and annual change render in French",()=>{
+  clock.instant="2026-06-15T12:00:00Z";
+  const c=finances({
+    price_match:"estimated",estimated_invoice_price:4.1256,estimated_variable_price:3.2405,
+    forecast_price_source:"estimated_bill",billed_price_year:4.12,
+    billed_price_previous_year:3.98,billed_price_change:3.52,
+  },undefined,"fr",{
+    billed_price_year:{reliability:"estimated",periods:2,estimated_periods:1},
+    billed_price_previous_year:{reliability:"confirmed",periods:2,estimated_periods:0},
+    billed_price_change:{reliability:"estimated"},
+  });
+  const html=c.root.innerHTML;
+  assert.match(html,/Prix de l’eau et prévisions/);
+  assert.match(html,/Fiabilité du prix facturé<\/span><b class="badge warn">Estimé selon la date d’émission<\/b>/);
+  assert.match(html,/Prix moyen TTC estimé<\/span><b>4,1256 €\/m³<\/b>/);
+  assert.match(html,/Prix estimé hors abonnement<\/span><b>3,2405 €\/m³<\/b>/);
+  assert.match(html,/Tarif des prévisions dès demain<\/span><b class="badge warn">Auto · estimation<\/b>/);
+  assert.match(html,/Factures d’eau rapprochées uniquement\. Une estimation n’est pas un tarif contractuel\./);
+  assert.match(html,/Prix moyen TTC par année/);
+  assert.match(html,/2026<span class="priceMeta"><span class="badge warn">Estimé<\/span><\/span><\/span><b>4,1200 €\/m³<\/b>/);
+  assert.match(html,/2025<span class="priceMeta"><span class="badge good">Confirmé<\/span><\/span><\/span><b>3,9800 €\/m³<\/b>/);
+  assert.match(html,/Évolution annuelle<span class="priceMeta"><span class="badge warn">Estimé<\/span><\/span><\/span><b>↗ \+3,52 %<\/b>/);
+  assert.doesNotMatch(html,/undefined|NaN|Infinity/);
+});
+
+test("the same financial sensors render in English",()=>{
+  clock.instant="2026-06-15T12:00:00Z";
+  const c=finances({
+    price_match:"confirmed",estimated_invoice_price:"unknown",estimated_variable_price:3.2045,
+    forecast_price_source:"confirmed_bill",billed_price_year:4.12,
+    billed_price_previous_year:3.98,billed_price_change:2.5,
+  },undefined,"en",{
+    billed_price_year:{reliability:"confirmed"},
+    billed_price_previous_year:{reliability:"confirmed"},
+    billed_price_change:{reliability:"confirmed"},
+  });
+  const html=c.root.innerHTML;
+  assert.match(html,/Water prices and forecasts/);
+  assert.match(html,/Billed price reliability<\/span><b class="badge good">Confirmed by billing dates<\/b>/);
+  assert.match(html,/Estimated average price incl\. tax<\/span><b>—<\/b>/);
+  assert.match(html,/Estimated price excl\. fixed fee<\/span><b>3.2045 €\/m³<\/b>/);
+  assert.match(html,/Forecast price from tomorrow<\/span><b class="badge good">Auto · confirmed invoice<\/b>/);
+  assert.match(html,/Matched water invoices only\. An estimate is not a contractual tariff\./);
+  assert.match(html,/2026<span class="priceMeta"><span class="badge good">Confirmed<\/span><\/span><\/span><b>4.1200 €\/m³<\/b>/);
+  assert.match(html,/2025<span class="priceMeta"><span class="badge good">Confirmed<\/span><\/span><\/span><b>3.9800 €\/m³<\/b>/);
+  assert.match(html,/Annual price change<span class="priceMeta"><span class="badge good">Confirmed<\/span><\/span><\/span><b>↗ \+2\.50 %<\/b>/);
+});
+
+test("aggregate estimates, unavailable values and their reasons stay distinct",()=>{
+  clock.instant="2026-06-15T12:00:00Z";
+  const c=finances({
+    price_match:"unavailable",forecast_price_source:"unknown",estimated_invoice_price:"unavailable",
+    billed_price_year:"unknown",billed_price_previous_year:4.2,billed_price_change:"unknown",
+  },undefined,"fr",{
+    billed_price_year:{reliability:"unavailable",reason:"non_positive"},
+    billed_price_previous_year:{reliability:"global_estimate",reason:"unmatched"},
+    billed_price_change:{reliability:"unavailable",reason:"different_periods"},
+  });
+  const html=c.root.innerHTML;
+  assert.match(html,/Fiabilité du prix facturé<\/span><b class="badge unknown">Indisponible<\/b>/);
+  assert.match(html,/Prix moyen TTC estimé<\/span><b>—<\/b>/);
+  assert.match(html,/Tarif des prévisions dès demain<\/span><b class="badge unknown">Indisponible<\/b>/);
+  assert.match(html,/2026<span class="priceMeta"><span class="badge unknown">Indisponible<\/span><span class="priceReason">Avoir, montant nul ou volume nul<\/span><\/span><\/span><b>—<\/b>/);
+  assert.match(html,/2025<span class="priceMeta"><span class="badge warn">Estimation globale<\/span><span class="priceReason">Facture ou période sans correspondance<\/span><\/span><\/span><b>4,2000 €\/m³<\/b>/);
+  assert.match(html,/Évolution annuelle<span class="priceMeta"><span class="badge unknown">Indisponible<\/span><span class="priceReason">Périodes incomplètes ou non comparables<\/span><\/span><\/span><b>—<\/b>/);
+});
+
+test("missing attributes and untrusted metadata do not break prices or leak markup",()=>{
+  clock.instant="2026-06-15T12:00:00Z";
+  let html=finances({billed_price_year:4.2},undefined,"fr").root.innerHTML;
+  assert.match(html,/2026<\/span><b>4,2000 €\/m³<\/b>/);
+  assert.doesNotMatch(html,/priceMeta|undefined|NaN/);
+  html=finances({billed_price_year:4.2,billed_price_change:0},undefined,"fr",{
+    billed_price_year:{reliability:"<script>",reason:"<img>"},
+    billed_price_change:{reliability:"confirmed"},
+  }).root.innerHTML;
+  assert.doesNotMatch(html,/<script>|<img>|undefined/);
+  assert.match(html,/Évolution annuelle<span class="priceMeta"><span class="badge good">Confirmé<\/span><\/span><\/span><b>0,00 %<\/b>/);
+  for (const [value,text] of [[2.5,"↗ +2,50 %"],[-1.2,"↘ -1,20 %"],[0,"0,00 %"],[-0.001,"0,00 %"],["unknown","—"]]) {
+    const out=finances({billed_price_change:value}).root.innerHTML;
+    assert.ok(out.includes(`<b>${text}</b>`),`${value} → ${text}`);
+  }
+});
+
+test("all enum states and annual reasons have distinct FR and EN labels",()=>{
+  clock.instant="2026-06-15T12:00:00Z";
+  const priceStates={
+    confirmed:["Confirmé par les dates de facturation","Confirmed by billing dates"],
+    estimated:["Estimé selon la date d’émission","Estimated from issue date"],
+    no_period:["Période manquante ou incomplète","Missing or incomplete period"],
+    no_volume:["Volume facturé nul","Zero billed volume"],
+    no_invoice:["Facture indisponible","Invoice unavailable"],
+    ambiguous:["Plusieurs rapprochements possibles","Multiple possible matches"],
+    conflict:["Dates incompatibles","Conflicting dates"],
+    credit:["Avoir ou montant nul","Credit or zero amount"],
+    outside_window:["Émission hors du délai de sept jours","Issued outside the seven-day window"],
+  };
+  const forecastStates={
+    manual:["Tarif manuel","Manual tariff"],no_base:["Base manquante","Missing base tariff"],
+    no_match:["Manuel · non rapproché","Manual · no match"],
+    missing_fee:["Manuel · abonnement requis","Manual · fee required"],
+    invalid_rate:["Manuel · prix invalide","Manual · invalid price"],
+    stale:["Manuel · facture ancienne","Manual · old invoice"],
+    dated:["Manuel · tarif daté","Manual · dated tariff"],
+    confirmed_bill:["Auto · facture confirmée","Auto · confirmed invoice"],
+    estimated_bill:["Auto · estimation","Auto · estimated match"],
+  };
+  const reasons={
+    no_data:["Aucune période disponible","No periods available"],
+    unmatched:["Facture ou période sans correspondance","Unmatched invoice or period"],
+    ambiguous:["Correspondances multiples ou périodes qui se chevauchent","Multiple matches or overlapping periods"],
+    invalid_dates:["Dates incohérentes ou futures","Inconsistent or future dates"],
+    non_positive:["Avoir, montant nul ou volume nul","Credit, zero amount or zero volume"],
+    missing_average:["Une moyenne annuelle manque","Missing annual average"],
+    missing_totals:["Totaux annuels manquants ou inutilisables","Missing or unusable annual totals"],
+    different_periods:["Périodes incomplètes ou non comparables","Incomplete or non-comparable periods"],
+  };
+  for (const [i,lang] of [[0,"fr"],[1,"en"]]) {
+    for (const [state,text] of Object.entries(priceStates)) {
+      const kind=state==="confirmed"?"good":state==="estimated"?"warn":"unknown";
+      const html=finances({price_match:state},undefined,lang).root.innerHTML;
+      assert.ok(html.includes(`<b class="badge ${kind}">${text[i]}</b>`),`${lang} price_match ${state}`);
+    }
+    for (const [state,text] of Object.entries(forecastStates)) {
+      const kind=state==="confirmed_bill"?"good":state==="estimated_bill"?"warn":"unknown";
+      const html=finances({forecast_price_source:state},undefined,lang).root.innerHTML;
+      assert.ok(html.includes(`<b class="badge ${kind}">${text[i]}</b>`),`${lang} forecast_price_source ${state}`);
+    }
+    for (const [reason,text] of Object.entries(reasons)) {
+      const html=finances({billed_price_year:"unknown"},undefined,lang,{
+        billed_price_year:{reliability:"unavailable",reason},
+      }).root.innerHTML;
+      assert.ok(html.includes(`<span class="priceReason">${text[i]}</span>`),`${lang} reason ${reason}`);
+    }
+  }
+});
+
+test("older integrations without the new price sensors keep the previous Finances view",()=>{
+  clock.instant="2026-06-15T12:00:00Z";
+  const c=finances({invoice_amount:90,invoice_price:4.2,invoiced_year:432.6,invoiced_previous_year:459.2});
+  const html=c.root.innerHTML;
+  assert.match(html,/Dernière facture TTC/);
+  assert.match(html,/Prix moyen TTC/);
+  assert.match(html,/Comparaison annuelle/);
+  assert.doesNotMatch(html,/Prix de l’eau et prévisions|Prix moyen TTC par année|Fiabilité du prix facturé|data-more="price_match"|data-more="billed_price_year"/);
+  assert.doesNotMatch(html,/undefined|NaN|Infinity/);
+});
+
+test("partial price sensors render independently and invalid values stay unknown",()=>{
+  clock.instant="2026-06-15T12:00:00Z";
+  let html=finances({billed_price_change:2.5}).root.innerHTML;
+  assert.match(html,/Prix moyen TTC par année/);
+  assert.doesNotMatch(html,/Prix de l’eau et prévisions/);
+  assert.match(html,/Évolution annuelle<\/span><b>↗ \+2,50 %<\/b>/);
+  html=finances({estimated_invoice_price:"oops",estimated_variable_price:"Infinity",price_match:"bogus"}).root.innerHTML;
+  assert.match(html,/Prix moyen TTC estimé<\/span><b>—<\/b>/);
+  assert.match(html,/Prix estimé hors abonnement<\/span><b>—<\/b>/);
+  assert.match(html,/Fiabilité du prix facturé<\/span><b class="badge unknown">—<\/b>/);
+  assert.doesNotMatch(html,/oops|Infinity|bogus|NaN/);
+});
+
+test("compact mode keeps prices and reliability inside expanded details",()=>{
+  clock.instant="2026-06-15T12:00:00Z";
+  const c=finances({price_match:"estimated",estimated_invoice_price:4.1256,billed_price_year:4.12,billed_price_change:3.5},undefined,"fr",{
+    billed_price_year:{reliability:"confirmed"},billed_price_change:{reliability:"confirmed"},
+  });
+  c.setConfig({...c.cfg,compact:true});
+  const [mini,details]=c.root.innerHTML.split('<details class="expand"');
+  assert.doesNotMatch(mini,/Prix de l’eau et prévisions|Prix moyen TTC par année/);
+  assert.match(details,/Prix de l’eau et prévisions/);
+  assert.match(details,/Prix moyen TTC par année/);
+  assert.match(details,/estimation n’est pas un tarif contractuel/);
+});
+
+test("new financial suffixes resolve without translation keys in both languages",()=>{
+  const sensors={
+    estimated_invoice_price:["prix_moyen_ttc_estime_abonnement_inclus","estimated_average_price_including_tax_and_fixed_fee"],
+    estimated_variable_price:["prix_ttc_estime_hors_abonnement","estimated_price_including_tax_excluding_fixed_fee"],
+    price_match:["fiabilite_du_prix_facture","billed_price_reliability"],
+    forecast_price_source:["tarif_des_previsions_a_partir_de_demain","forecast_pricing_from_tomorrow"],
+    billed_price_year:["prix_moyen_ttc_des_periodes_terminees_cette_annee","average_price_including_tax_for_periods_ending_this_year"],
+    billed_price_previous_year:["prix_moyen_ttc_des_periodes_terminees_lannee_precedente","average_price_including_tax_for_periods_ending_last_year"],
+    billed_price_change:["evolution_annuelle_du_prix_moyen_ttc_a_periodes_comparables","annual_change_in_average_price_including_tax_for_comparable_periods"],
+  };
+  for (const index of [0,1]) {
+    const h=home();
+    addMeter(h,"a","100","90");
+    const expected={};
+    for (const [key,variants] of Object.entries(sensors)) {
+      const id=`sensor.a_veolia_compteur_100_${variants[index]}`;
+      expected[key]=id;
+      h.entities[id]={device_id:"a"};
+      h.states[id]={state:"1",attributes:{}};
+    }
+    const c=card(h,"100");
+    for (const [key,id] of Object.entries(expected)) assert.equal(c.ids?.[key],id,`${index} ${key}`);
+  }
 });

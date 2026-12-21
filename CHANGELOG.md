@@ -1,5 +1,13 @@
 # Veolia Compteur Card
 
+## v1.3.0 — Prix de l’eau et fiabilité
+
+- Affiche les sept capteurs financiers de l’intégration v1.17.0 : fiabilité du prix facturé, deux prix TTC estimés (avec et sans abonnement), deux moyennes annuelles, évolution annuelle et source du tarif des prévisions.
+- Badges Confirmé, Estimé, Estimation globale et Indisponible, avec le motif d’indisponibilité ou d’estimation globale sous les moyennes et l’évolution.
+- Panneau Prix de l’eau et prévisions et bloc Prix moyen TTC par année dans l’onglet Finances, en français et en anglais.
+- Compatible avec les intégrations antérieures : les blocs de prix restent masqués sans les nouveaux capteurs, et une valeur ou un attribut absent n’empêche pas le reste de l’onglet de fonctionner.
+- Tests Node étendus aux traductions, formats, motifs, données partielles et versions antérieures ; captures de démonstration actualisées avec des données fictives.
+
 ## v1.2.0 — Finances
 
 - Prochain prélèvement avec compte à rebours, dernier paiement confirmé, progression en montant et échéancier interactif.
