@@ -32,7 +32,7 @@ Mois en euros sur ordinateur, thème clair.
 Téléchargez [ha-veolia-compteur-card.js](https://github.com/damien51/ha-veolia-compteur-card/releases/latest/download/ha-veolia-compteur-card.js) et copiez-le dans `www/` du dossier de configuration. Dans **Paramètres → Tableaux de bord → ⋮ → Ressources**, ajoutez un **Module JavaScript** :
 
 ```text
-/local/ha-veolia-compteur-card.js?v=1.0.1
+/local/ha-veolia-compteur-card.js?v=1.1.0
 ```
 
 Rechargez la page. Pour les mises à jour manuelles, remplacez le fichier et adaptez `?v=`. Ne chargez qu’une seule copie du module, y compris si vous utilisiez déjà `frontend.extra_module_url`.
@@ -60,7 +60,7 @@ compact: false
 | --- | --- | --- |
 | `title` | Texte | Eau / Water |
 | `meter` | Identifiant du compteur tel qu’affiché dans l’éditeur, entre guillemets | Automatique si un seul compteur |
-| `period` | `day`, `week`, `month`, `year` | `day` |
+| `period` | `day`, `week`, `month`, `year`, `finances` (si activé) | `day` |
 | `unit` | `L`, `m³`, `€` | L pour le jour, m³ pour les autres périodes |
 | `theme` | `auto`, `light`, `dark` | `auto` |
 | `compact` | `true` ou `false` | `false` |
@@ -72,9 +72,12 @@ Avec plusieurs abonnements, ajoutez une carte par compteur et choisissez le num�
 - **Jour** : le dernier relevé publié et les sept derniers jours. La goutte représente le pourcentage du seuil de surconsommation.
 - **Semaine** : du lundi au dimanche de la semaine du relevé. La ligne pointillée montre la semaine précédente si les données sont disponibles. La goutte compare les deux volumes hebdomadaires.
 - **Mois et année** : consommation et coût estimé de la période, avec projection en fin de période. La goutte compare la consommation à la projection, pas à un budget.
+- **Finances** (intégration v1.15.0 ou ultérieure) : activez **Configurer → Factures et mensualisation** sur l’abonnement concerné. Le cinquième onglet affiche la dernière facture TTC, la prochaine échéance, les paiements confirmés, le dernier volume facturé et les comparaisons disponibles. Dépliez l’échéancier ou les totaux annuels pour le détail. Les dates et montants deviennent visibles aux utilisateurs ayant accès aux entités de la carte. Sans les capteurs financiers, la carte conserve ses quatre onglets et revient à **Jour** si nécessaire.
 - **Graphiques** : touchez une barre ou utilisez les flèches du clavier pour lire le détail. Les variations en pourcentage concernent les volumes, même si vous choisissez l’euro.
 - **Détails du compteur** : moyennes, records, année précédente et dernière synchronisation. Touchez une mesure pour ouvrir sa fiche Home Assistant.
 - **Alertes** : surconsommation, suspicion de fuite, vacances, retard et écarts de données. Le relevé peut avoir plusieurs jours de retard. Il ne s’agit pas d’une détection de fuite en temps réel.
+
+Un prélèvement **Prévu** est classé selon sa date. Un prélèvement passé sans confirmation reste **Non confirmé**. Les totaux annuels portent sur les documents disponibles, par date d’émission pour les factures et date de fin de période pour les volumes. Une valeur inconnue est représentée par un tiret.
 
 Le format compact masque le graphique, le bloc de prévision et la ligne index/tarif. La carte ne nécessite aucune autre carte personnalisée.
 
@@ -91,6 +94,8 @@ Le format compact masque le graphique, le bloc de prévision et la ligne index/t
 Le bouton d’actualisation demande une synchronisation à l’intégration. Il ne force pas la publication d’un nouveau relevé par Veolia.
 
 ## English quick start
+
+The optional **Finances** tab requires Veolia Compteur v1.15.0 or later. Enable **Invoices and instalments** for the selected subscription to display invoices, confirmed payments and the payment schedule. Earlier versions retain the four consumption tabs.
 
 Install [Veolia Compteur](https://github.com/damien51/ha-veolia-compteur) v1.12.0 or later first. Add this repository as a custom **Dashboard** plugin in the Marketplace, install it, then refresh your browser. Select **Veolia Compteur** in the card picker or use `type: custom:veolia-compteur-card`. With multiple subscriptions, pick a meter in the visual editor. The card uses Home Assistant's daily statistics, not live meter readings.
 

@@ -1,5 +1,11 @@
 # Veolia Compteur Card
 
+## v1.1.0 — Finances
+
+- Onglet conditionnel par abonnement, compatible avec Veolia Compteur v1.15.0 : dernière facture, paiements confirmés, échéancier détaillé, volumes et totaux annuels.
+- Option `finances` dans le choix de l’onglet initial. Les quatre onglets de consommation restent accessibles avec les versions précédentes.
+- Affichage français et anglais, thème clair ou sombre et mode compact.
+
 ## v1.0.1 — Première version publique
 
 - Carte Lovelace autonome, compatible avec le Marketplace et HACS (catégorie **Dashboard**).

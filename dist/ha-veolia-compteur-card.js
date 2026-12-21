@@ -1,7 +1,8 @@
 // Veolia Compteur Card · UI and both translations share one cache version.
-const VERSION = "1.0.1";
+const VERSION = "1.1.0";
 const TAG = "veolia-compteur-card";
 const periods = ["day", "week", "month", "year"];
+const tabs = [...periods,"finances"];
 const units = ["L", "m³", "€"];
 const labels = {
   fr: {
@@ -24,6 +25,12 @@ const labels = {
     compact:"Version compacte", period:"Onglet initial", variant:"Unité initiale", today:"Aujourd’hui",
     cost:"Coût estimé", retry:"Réessayer", actual:"Consommation", previous:"Semaine précédente",
     days:"jours", stats:"Statistiques journalières", help:"Touchez une barre pour le détail",
+    finances:"Finances", invoice:"Dernière facture TTC", next:"Prochaine échéance", plan:"Échéancier",
+    paid:"Payé", upcoming:"Prévu", unconfirmed:"Non confirmé", excluded:"Hors total",
+    confirmed:"Paiements confirmés", future:"À venir", total:"Total prévu", noPlan:"Aucun échéancier",
+    noData:"Échéancier indisponible", billed:"Dernier volume facturé", invoiced:"Factures TTC",
+    billedYear:"Volume facturé", comparison:"Relevés − volume facturé", averagePrice:"Prix moyen TTC",
+    difference:"Facture − estimation", annualBills:"Totaux des documents disponibles",
   },
   en: {
     water:"Water", day:"Day", week:"Week", month:"Month", year:"Year",
@@ -45,11 +52,38 @@ const labels = {
     compact:"Compact layout", period:"Initial tab", variant:"Initial unit", today:"Today",
     cost:"Estimated cost", retry:"Retry", actual:"Consumption", previous:"Previous week",
     days:"days", stats:"Daily statistics", help:"Tap a bar for details",
+    finances:"Finances", invoice:"Last invoice incl. tax", next:"Next instalment", plan:"Payment schedule",
+    paid:"Paid", upcoming:"Planned", unconfirmed:"Unconfirmed", excluded:"Excluded",
+    confirmed:"Confirmed payments", future:"Upcoming", total:"Plan total", noPlan:"No payment plan",
+    noData:"Payment schedule unavailable", billed:"Last billed volume", invoiced:"Invoices incl. tax",
+    billedYear:"Billed volume", comparison:"Readings − billed volume", averagePrice:"Average price incl. tax",
+    difference:"Invoice − estimate", annualBills:"Totals from available records",
   },
 };
 
 // Translation keys when available, otherwise the native French / English entity suffixes.
+const financial = {
+  invoice_amount:"derniere_facture_ttc last_invoice_including_tax",
+  invoice_date:"date_de_la_derniere_facture last_invoice_date",
+  invoiced_year:"montant_facture_cette_annee amount_invoiced_this_year",
+  invoiced_previous_year:"montant_facture_annee_precedente amount_invoiced_last_year",
+  billed_volume:"dernier_volume_facture last_billed_volume",
+  billed_start:"debut_de_periode_facturee billing_period_start",
+  billed_end:"fin_de_periode_facturee billing_period_end",
+  billed_year:"volume_facture_cette_annee volume_billed_this_year",
+  billed_previous_year:"volume_facture_annee_precedente volume_billed_last_year",
+  billed_volume_delta:"ecart_releves_moins_volume_facture readings_minus_billed_volume",
+  invoice_price:"prix_moyen_facture_ttc average_billed_price_including_tax",
+  invoice_delta:"ecart_facture_moins_estimation invoice_minus_estimate",
+  next_payment:"prochain_prelevement_prevu next_scheduled_payment",
+  next_payment_date:"date_du_prochain_prelevement next_payment_date",
+  plan_total:"total_des_mensualites payment_plan_total",
+  plan_paid:"total_paye_confirme confirmed_payments_total",
+  plan_future:"total_des_echeances_a_venir upcoming_payments_total",
+  plan_progress:"progression_des_paiements payment_progress",
+};
 const suffixes = {
+  ...financial,
   daily:"derniere_consommation_journaliere_publiee last_published_daily_consumption",
   weekly:"consommation_hebdomadaire weekly_consumption",
   monthly:"consommation_du_mois consumption_this_month",
@@ -119,9 +153,14 @@ function meters(h) {
   }
   // Renaming individual entities does not break their device association.
   for (const [sub,ids] of groups) {
-    const device = Object.values(ids).map(id=>h.entities?.[id]?.device_id).find(Boolean);
-    if (device) for (const [id,entity] of Object.entries(h.entities)) {
-      if (entity.device_id===device && Object.hasOwn(suffixes,entity.translation_key)) ids[entity.translation_key]=id;
+    const ownerId = h.entities?.[ids.daily]?.device_id || h.entities?.[ids.index]?.device_id
+      || Object.keys(ids).filter(k=>!Object.hasOwn(financial,k)).map(k=>h.entities?.[ids[k]]?.device_id).find(Boolean);
+    for (const key of Object.keys(financial)) {
+      const owner=h.entities?.[ids[key]]?.device_id;
+      if (ownerId && owner && ownerId!==owner) delete ids[key];
+    }
+    if (ownerId) for (const [id,entity] of Object.entries(h.entities)) {
+      if (entity.device_id===ownerId && Object.hasOwn(suffixes,entity.translation_key)) ids[entity.translation_key]=id;
     }
     if (!ids.daily && !ids.index) groups.delete(sub);
   }
@@ -179,6 +218,24 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 .refresh .icon{width:21px;height:21px}
 .tabs,.switch{gap:2px;background:var(--tab);padding:4px;border-radius:14px}
 .tabs{margin-top:18px}
+.tabs.finance-tabs button{flex:1 1 auto;padding-inline:2px}
+.finance{margin-top:16px;font-variant-numeric:tabular-nums}
+.finance .pair{margin:0 0 16px}
+.finance .pair small{display:block;margin-top:3px}
+.finance .pair strong,.finance .metric b{overflow-wrap:anywhere}
+.finance .plan{border-radius:18px;background:var(--panel);border:1px solid var(--line);padding:14px}
+.finance .track{margin:10px 0}
+.finance .plan .metric{border:0;padding:5px 0}
+.finance .percent{font-weight:650;color:var(--accent);white-space:nowrap}
+.finance .due{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;font-size:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.finance .due b{text-align:right}
+.finance .due time{color:var(--muted)}
+.finance .due .badge{font-size:11px}
+@container (max-width:310px){
+ .finance-tabs{flex-wrap:wrap}.tabs.finance-tabs button:last-child{flex-basis:100%}
+ .finance .due{grid-template-columns:1fr auto}.finance .due .badge{grid-row:2;justify-self:start}
+ .finance .due b{grid-column:2;grid-row:1 / 3}
+}
 .tabs button,.switch button{flex:1;color:var(--muted);font-weight:600;min-height:34px;font-size:13px;border-radius:11px}
 .tabs button[aria-pressed=true],.switch button[aria-pressed=true]{color:var(--accent);background:var(--selected);box-shadow:0 2px 6px #00172622,inset 0 0 0 1px var(--line)}
 .switch{padding:3px;border-radius:11px}
@@ -311,7 +368,7 @@ class VeoliaCard extends HTMLElement {
   }
   setConfig(config) {
     const reset = !this.cfg || config.period!==this.cfg.period || config.meter!==this.cfg.meter;
-    if (reset) this.tab=Math.max(0,periods.indexOf(config.period));
+    if (reset) this.tab=Math.max(0,tabs.indexOf(config.period));
     if (reset || this.cfg.unit!==config.unit) this.unit=units.includes(config.unit)?config.unit:null;
     this.cfg={...config};
     this.snapshot=null;
@@ -534,11 +591,72 @@ class VeoliaCard extends HTMLElement {
     const sync=Number.isFinite(last.getTime())?last.toLocaleString(this.lang,{timeZone:this.zone,month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"—";
     return `${lines}<button class="sync" data-more="last_sync">${t.sync} · ${sync}</button>`;
   }
+  finances() {
+    const {lang,t}=this;
+    const date=d=>typeof d==="string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d))
+      ? when(d,lang,{day:"numeric",month:"short",year:"numeric"}) : "—";
+    const euros=key=>amount(this.num(key),"€",lang);
+    const tile=(key,dateKey,label,style)=>`<button class="${style}" data-more="${key}">
+      <span class="small">${label}</span><strong>${euros(key)}</strong><small>${date(this.state(dateKey))}</small></button>`;
+    const line=(key,label,value,note="")=>`<button class="metric row" data-more="${key}">
+      <span>${label}${note?`<small>${note}</small>`:""}</span><b>${value}</b></button>`;
+    const percent=this.num("plan_progress");
+    const schedule=this.state("plan_total")==="unavailable"?null:this.attr("plan_total","schedule");
+    const open=key=>this.root.querySelector(`details.${key}`)?.open?"open":"";
+    const rows=Array.isArray(schedule)?schedule.slice(0,72).map(row=>{
+      if (!row || typeof row!=="object" || typeof row.amount!=="number") return "";
+      const status=["paid","upcoming","excluded"].includes(row.status)?row.status:"unconfirmed";
+      const style=status==="paid"?"good":status==="upcoming"?"unknown":"warn";
+      return `<div class="due"><time>${date(row.date)}</time><span class="badge ${style}">${t[status]}</span>
+        <b>${amount(number(row.amount),"€",lang)}</b></div>`;
+    }).join(""):"";
+    const year=+this.today.slice(0,4);
+    const annual=["year","previous_year"].map((suffix,i)=>
+      line(`invoiced_${suffix}`,`${t.invoiced} · ${year-i}`,euros(`invoiced_${suffix}`))+
+      line(`billed_${suffix}`,`${t.billedYear} · ${year-i}`,amount(this.num(`billed_${suffix}`),"m³",lang))
+    ).join("");
+    const range=`${date(this.state("billed_start"))} – ${date(this.state("billed_end"))}`;
+    return `<section class="finance">
+      <div class="pair">${tile("invoice_amount","invoice_date",t.invoice,"actual")}
+        ${tile("next_payment","next_payment_date",t.next,"estimate")}</div>
+      <div class="plan">${rows?`
+        <div class="row"><b>${t.confirmed}</b><span class="percent">${percent==null?"—":fmt(percent,lang,2)+" %"}</span></div>
+        ${percent==null?"":`<div class="track"><i style="width:${Math.max(0,Math.min(100,percent))}%"></i></div>`}
+        ${line("plan_paid",t.paid,euros("plan_paid"))}${line("plan_future",t.future,euros("plan_future"))}
+        ${line("plan_total",t.total,euros("plan_total"))}
+        <details class="schedule" ${open("schedule")}><summary>${t.plan} · ${schedule.length}${icon("chevron-down")}</summary>${rows}</details>`
+        :`<span class="small">${Array.isArray(schedule)?t.noPlan:t.noData}</span>`}</div>
+      ${line("billed_volume",t.billed,amount(this.num("billed_volume"),"m³",lang),range)}
+      ${this.num("billed_volume_delta")==null?"":line("billed_volume_delta",t.comparison,amount(this.num("billed_volume_delta"),"m³",lang))}
+      ${this.num("invoice_price")==null?"":line("invoice_price",t.averagePrice,fmt(this.num("invoice_price"),lang,4)+" €/m³")}
+      ${this.num("invoice_delta")==null?"":line("invoice_delta",t.difference,euros("invoice_delta"))}
+      <details class="annual" ${open("annual")}><summary>${t.annualBills}${icon("chevron-down")}</summary>${annual}</details>
+    </section>`;
+  }
   render() {
     if (!this.ids) return;
+    const enabled=Object.keys(financial).some(key=>this.state(key) && this.state(key)!=="unavailable");
+    if (!enabled && this.tab===periods.length) this.tab=0;
     const {t,lang,tab,latest}=this;
-    const wasOpen=this.root.querySelector("details")?.open;
-    const key=keys[tab], unit=this.chosen=this.unit || (tab?"m³":"L");
+    const inFinance=tab===periods.length;
+    const unit=this.chosen=this.unit || (tab?"m³":"L");
+    const whenRead=when(latest,lang,{day:"numeric",month:"short"});
+    const unitBar=`<div class="switch">${units.map((u,i)=>`<button data-unit="${i}" aria-pressed="${unit===u}">${u}</button>`).join("")}</div>`;
+    const title=this.cfg.title || t.water;
+    const subtitle=this.message || `${t.read} · ${whenRead}`;
+    const header=`
+      <header><div class="brand">${logo}</div>
+        <div class="name"><b>${escape(title)}</b><div class="small" role="status">${escape(subtitle)}</div></div>
+        ${this.cfg.compact && !inFinance?unitBar:'<span class="cap">Veolia</span>'}
+        <button class="refresh" data-action="refresh" title="${t.refresh}" aria-label="${t.refresh}" ${this.busy || !this.ids.refresh || this.state("refresh")==="unavailable"?"disabled":""}>${icon("refresh")}</button>
+      </header>
+      <nav class="tabs ${enabled?"finance-tabs":""}">${(enabled?tabs:periods).map((p,i)=>`<button data-period="${i}" aria-pressed="${i===tab}">${t[p]}</button>`).join("")}</nav>`;
+    if (inFinance) {
+      this.root.innerHTML=header+this.finances();
+      return;
+    }
+    const wasOpen=this.root.querySelector("details.meter")?.open;
+    const key=keys[tab];
     const isYear=tab===3, money=unit==="€";
     const volume=this.num(key), cost=this.num(key+"_cost");
     const m3=volume==null?null:tab?volume:volume/1000;
@@ -552,26 +670,16 @@ class VeoliaCard extends HTMLElement {
     const level=tab===0?ratioOf(volume,number(this.attr("high_usage","seuil_l"))):
       tab===1?ratioOf(volume,this.num("previous_week")):ratio;
     const diffKey=isYear?"year_delta":"month_delta", diff=this.num(diffKey);
-    const whenRead=when(latest,lang,{day:"numeric",month:"short"});
     const periodText=[
       when(latest,lang,{day:"numeric",month:"long"}),
       latest?`${when(shift(latest,-((new Date(latest+"T12:00:00Z").getUTCDay()+6)%7)),lang,{day:"numeric",month:"short"})} – ${whenRead}`:"—",
       when(this.today,lang,{month:"long",year:"numeric"}),this.today.slice(0,4),
     ][tab];
     const price=this.num("water_price");
-    const unitBar=`<div class="switch">${units.map((u,i)=>`<button data-unit="${i}" aria-pressed="${unit===u}">${u}</button>`).join("")}</div>`;
-    const title=this.cfg.title || t.water;
-    const subtitle=this.message || `${t.read} · ${whenRead}`;
     const summary=(k,text,style)=>`<button class="${style}" data-more="${k}${money?"_cost":""}">
       <span class="small">${text}</span><strong>${amount(this.num(money?k+"_cost":k),money?"€":"m³",lang)}</strong>
       <small>${amount(this.num(money?k:k+"_cost"),money?"m³":"€",lang)}</small></button>`;
-    this.root.innerHTML=`
-      <header><div class="brand">${logo}</div>
-        <div class="name"><b>${escape(title)}</b><div class="small" role="status">${escape(subtitle)}</div></div>
-        ${this.cfg.compact?unitBar:'<span class="cap">Veolia</span>'}
-        <button class="refresh" data-action="refresh" title="${t.refresh}" aria-label="${t.refresh}" ${this.busy || !this.ids.refresh || this.state("refresh")==="unavailable"?"disabled":""}>${icon("refresh")}</button>
-      </header>
-      <nav class="tabs">${periods.map((p,i)=>`<button data-period="${i}" aria-pressed="${i===tab}">${t[p]}</button>`).join("")}</nav>
+    this.root.innerHTML=header+`
       <div class="overview">
       <section class="hero row">
         <svg class="stream" viewBox="0 0 400 170" preserveAspectRatio="none" aria-hidden="true">
@@ -604,7 +712,7 @@ class VeoliaCard extends HTMLElement {
         <button data-more="index">${t.index} &nbsp;<strong>${amount(this.num("index"),"m³",lang)}</strong></button>
         <button data-more="water_price">${t.rate} &nbsp;<strong>${price==null?"—":fmt(price,lang,4)+" €/m³"}</strong></button>
       </div>
-      <details ${wasOpen?"open":""}><summary>${t.more}${icon("chevron-down")}</summary>${this.details()}</details>`;
+      <details class="meter" ${wasOpen?"open":""}><summary>${t.more}${icon("chevron-down")}</summary>${this.details()}</details>`;
     this.loadHistory();
     this.renderChart();
   }
@@ -635,7 +743,7 @@ class VeoliaEditor extends HTMLElement {
       this.form.schema=[
         {name:"title",selector:{text:{}}},
         select("meter",["auto",...meters(this.h).keys()]),
-        select("period",periods),select("unit",["auto",...units]),
+        select("period",tabs),select("unit",["auto",...units]),
         select("theme",["auto","light","dark"]),{name:"compact",selector:{boolean:{}}},
       ];
     }
