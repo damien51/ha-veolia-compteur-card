@@ -1,5 +1,11 @@
 # Veolia Compteur Card
 
+## v1.1.1 — Compteurs et périodes
+
+- La carte sépare les appareils avant de rattacher les factures. En cas d’ambiguïté, elle ne choisit plus le premier ou le dernier compteur reçu.
+- Les graphiques Mois et Année suivent le calendrier de Home Assistant, même si le dernier relevé appartient encore à la période précédente.
+- La carte et l’éditeur détectent l’arrivée et le retrait des compteurs même si le registre ne change pas.
+
 ## v1.1.0 — Finances
 
 - Onglet conditionnel par abonnement, compatible avec Veolia Compteur v1.15.0 : dernière facture, paiements confirmés, échéancier détaillé, volumes et totaux annuels.

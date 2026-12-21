@@ -32,7 +32,7 @@ Mois en euros sur ordinateur, thème clair.
 Téléchargez [ha-veolia-compteur-card.js](https://github.com/damien51/ha-veolia-compteur-card/releases/latest/download/ha-veolia-compteur-card.js) et copiez-le dans `www/` du dossier de configuration. Dans **Paramètres → Tableaux de bord → ⋮ → Ressources**, ajoutez un **Module JavaScript** :
 
 ```text
-/local/ha-veolia-compteur-card.js?v=1.1.0
+/local/ha-veolia-compteur-card.js?v=1.1.1
 ```
 
 Rechargez la page. Pour les mises à jour manuelles, remplacez le fichier et adaptez `?v=`. Ne chargez qu’une seule copie du module, y compris si vous utilisiez déjà `frontend.extra_module_url`.

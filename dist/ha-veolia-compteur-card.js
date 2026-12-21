@@ -1,5 +1,5 @@
 // Veolia Compteur Card · UI and both translations share one cache version.
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 const TAG = "veolia-compteur-card";
 const periods = ["day", "week", "month", "year"];
 const tabs = [...periods,"finances"];
@@ -134,36 +134,67 @@ const paths = {
 const icon = name => `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 const logo = `<svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
   <path d="M5 16C11 16 15 10 18 5Q22 11 25 13M4 22C13 23 20 12 30 18M6 28C16 30 21 18 31 24M15 32Q24 26 28 29" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round"/></svg>`;
-function meters(h) {
-  const groups = new Map();
-  for (const id of Object.keys(h.states)) {
-    if (!id.includes("veolia_compteur_")) continue;
+function meters(h,cache={}) {
+  // States can appear or disappear without an entity registry update.
+  const names = Object.keys(h.states).filter(id=>id.includes("veolia_compteur_"));
+  const signature = names.join("|");
+  if (cache.groups && cache.signature===signature && cache.registry===h.entities && cache.devices===h.devices) {
+    return cache.groups;
+  }
+  // Use registered names as evidence even before all states arrive at startup.
+  const registered = Object.keys(h.entities || {});
+  const candidates = new Map(), parsedKeys = new Map();
+  for (const id of new Set([...names,...registered.filter(id=>id.includes("veolia_compteur_"))])) {
     const tail = id.split("veolia_compteur_").pop();
     const k = h.entities?.[id]?.translation_key;
     let key = Object.hasOwn(suffixes,k) ? k : null;
     let sub;
     for (let i=tail.indexOf("_"); i>0; i=tail.indexOf("_",i+1)) {
       const match = suffixKey.get(tail.slice(i+1));
-      if (match) { sub=tail.slice(0,i); key=match; break; }
+      if (match) { sub=tail.slice(0,i); key ||= match; break; }
     }
     if (!key) continue;
+    parsedKeys.set(id,key);
     sub ||= tail.split("_")[0];
-    if (!groups.has(sub)) groups.set(sub,{});
-    groups.get(sub)[key]=id;
+    const owner = h.entities?.[id]?.device_id;
+    if (!candidates.has(sub)) candidates.set(sub,new Map());
+    const devices = candidates.get(sub);
+    if (!devices.has(owner)) devices.set(owner,{});
+    const ids = devices.get(owner);
+    // Without a registry, duplicate suffixes cannot safely identify a sensor.
+    ids[key]=Object.hasOwn(ids,key)?null:id;
   }
-  // Renaming individual entities does not break their device association.
+  const groups = new Map(), owners = new Map();
+  for (const [sub,devices] of candidates) {
+    // A matching pair outranks one renamed anchor. Never break ties by arrival order.
+    const anchors = [...devices].filter(([,ids])=>ids.daily || ids.index);
+    const pairs = anchors.filter(([,ids])=>ids.daily && ids.index);
+    const matches = pairs.length ? pairs : anchors;
+    if (matches.length!==1) continue;
+    const [owner,ids] = matches[0];
+    if (owner) {
+      if (owners.has(owner)) {
+        // A single device cannot represent two different subscriptions.
+        groups.delete(owners.get(owner));
+        owners.set(owner,null);
+        continue;
+      }
+      owners.set(owner,sub);
+    }
+    groups.set(sub,ids);
+  }
+  // Recover renamed entities only within the resolved device.
+  for (const id of registered) {
+    const entity = h.entities[id];
+    const ids = groups.get(owners.get(entity.device_id));
+    const key = parsedKeys.get(id) || entity.translation_key;
+    if (ids && Object.hasOwn(suffixes,key) && !Object.hasOwn(ids,key)) ids[key]=id;
+  }
+  // Registry-only devices must not appear in the card or its selector.
   for (const [sub,ids] of groups) {
-    const ownerId = h.entities?.[ids.daily]?.device_id || h.entities?.[ids.index]?.device_id
-      || Object.keys(ids).filter(k=>!Object.hasOwn(financial,k)).map(k=>h.entities?.[ids[k]]?.device_id).find(Boolean);
-    for (const key of Object.keys(financial)) {
-      const owner=h.entities?.[ids[key]]?.device_id;
-      if (ownerId && owner && ownerId!==owner) delete ids[key];
-    }
-    if (ownerId) for (const [id,entity] of Object.entries(h.entities)) {
-      if (entity.device_id===ownerId && Object.hasOwn(suffixes,entity.translation_key)) ids[entity.translation_key]=id;
-    }
-    if (!ids.daily && !ids.index) groups.delete(sub);
+    if (!h.states[ids.daily] && !h.states[ids.index]) groups.delete(sub);
   }
+  Object.assign(cache,{signature,registry:h.entities,devices:h.devices,groups});
   return groups;
 }
 
@@ -322,11 +353,7 @@ details[open] summary .icon{transform:rotate(180deg)}
 @media(prefers-reduced-motion:reduce){.swell,.back{animation:none}}
 `;
 
-function localDay(value,zone) {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "";
-  return new Intl.DateTimeFormat("sv-SE",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
-}
+const calendar = zone => new Intl.DateTimeFormat("sv-SE",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"});
 const ratioOf = (amount,total) => amount==null || !(total>0) ? null : amount/total;
 const asVolume = (amount,unit) => amount==null ? null : unit==="L" ? amount*1000 : amount;
 const when = (d,lang,options) => d ? new Date(d+"T12:00:00Z").toLocaleDateString(lang,{timeZone:"UTC", ...options}) : "—";
@@ -392,16 +419,15 @@ class VeoliaCard extends HTMLElement {
     const h=this.h;
     this.lang=language(h);
     this.t=labels[this.lang];
-    this.zone=h.config?.time_zone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const zone=h.config?.time_zone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (this.zone!==zone) this.calendar=calendar(zone);
+    this.zone=zone;
+    this.today=this.calendar.format(Date.now());
     const dark=this.cfg.theme==="dark" || (this.cfg.theme!=="light" && (h.themes?.darkMode ?? matchMedia("(prefers-color-scheme:dark)").matches));
-    if (!this.groups || this.registry!==h.entities || this.registryDevices!==h.devices || !this.ids || !h.states[this.ids.daily]) {
-      this.groups=meters(h);
-      this.registry=h.entities;
-      this.registryDevices=h.devices;
-    }
+    this.groups=meters(h,this.meterCache ||= {});
     this.sub=String(this.cfg.meter || (this.groups.size===1?[...this.groups.keys()][0]:""));
     this.ids=this.groups.get(this.sub);
-    const snapshot=[this.lang,dark,this.zone,this.sub,this.groups.size,...Object.values(this.ids||{}).map(id=>h.states[id])];
+    const snapshot=[this.lang,dark,this.zone,this.today,this.sub,this.ids,this.groups.size,...Object.values(this.ids||{}).map(id=>h.states[id])];
     if (this.snapshot && snapshot.length===this.snapshot.length && snapshot.every((v,i)=>v===this.snapshot[i])) return;
     this.snapshot=snapshot;
     this.root.className=`${dark?"dark":"light"}${this.cfg.compact?" compact":""}`;
@@ -413,7 +439,6 @@ class VeoliaCard extends HTMLElement {
     }
     const stamp=this.attr("daily","date_releve") || this.attr("index","date_releve");
     this.latest=/^\d{4}-\d{2}-\d{2}$/.test(stamp) && Number.isFinite(Date.parse(stamp)) ? stamp : null;
-    this.today=localDay(Date.now(),this.zone);
     this.render();
   }
   state(key) { return this.h.states[this.ids[key]]?.state; }
@@ -438,7 +463,7 @@ class VeoliaCard extends HTMLElement {
       });
       if (this.request!==key) return;
       const rows=new Map();
-      const dateFmt=new Intl.DateTimeFormat("sv-SE",{timeZone:this.zone,year:"numeric",month:"2-digit",day:"2-digit"});
+      const dateFmt=this.calendar;
       for (const id of [water,cost]) {
         for (const row of data[id] || []) {
           const d=dateFmt.format(new Date(row.start));
@@ -461,7 +486,7 @@ class VeoliaCard extends HTMLElement {
       return v==null?null:u==="m³"?v/1000:v;
     };
     if (this.tab===3) {
-      const year=d.slice(0,4);
+      const year=this.today.slice(0,4);
       return Array.from({length:12},(_,i)=>{
         const start=`${year}-${pad(i+1)}-01`;
         let total=0,days=0,expected=0;
@@ -475,8 +500,8 @@ class VeoliaCard extends HTMLElement {
       });
     }
     const mon=shift(d,-((new Date(d+"T12:00:00Z").getUTCDay()+6)%7));
-    const start=this.tab===0?shift(d,-6):this.tab===1?mon:d.slice(0,7)+"-01";
-    const count=this.tab===2?new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7),0)).getUTCDate():7;
+    const start=this.tab===0?shift(d,-6):this.tab===1?mon:this.today.slice(0,7)+"-01";
+    const count=this.tab===2?new Date(Date.UTC(+start.slice(0,4),+start.slice(5,7),0)).getUTCDate():7;
     return Array.from({length:count},(_,i)=>{
       const date=shift(start,i);
       const label=this.tab===1?when(date,lang,{weekday:"short"}).replace(".",""):
@@ -735,14 +760,15 @@ class VeoliaEditor extends HTMLElement {
       this.append(this.form);
     }
     this.form.hass=this.h;
-    if (this.lang!==lang || this.registry!==this.h.entities) {
+    const groups=meters(this.h,this.meterCache ||= {});
+    if (this.lang!==lang || this.groups!==groups) {
       this.lang=lang;
-      this.registry=this.h.entities;
+      this.groups=groups;
       const select=(name,values)=>({name,selector:{select:{mode:"dropdown",options:values.map(value=>({value,label:t[value]||value}))}}});
       this.form.computeLabel=field=>field.name==="unit"?t.variant:t[field.name];
       this.form.schema=[
         {name:"title",selector:{text:{}}},
-        select("meter",["auto",...meters(this.h).keys()]),
+        select("meter",["auto",...groups.keys()]),
         select("period",tabs),select("unit",["auto",...units]),
         select("theme",["auto","light","dark"]),{name:"compact",selector:{boolean:{}}},
       ];
