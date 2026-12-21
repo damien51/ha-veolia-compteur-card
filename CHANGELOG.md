@@ -1,5 +1,12 @@
 # Veolia Compteur Card
 
+## v1.2.0 — Finances
+
+- Prochain prélèvement avec compte à rebours, dernier paiement confirmé, progression en montant et échéancier interactif.
+- Les prélèvements sans confirmation sont distingués des échéances futures. Les échéances hors total restent visibles dans le détail.
+- Dernier index facturé, conditions de calcul des écarts et comparaison graphique des montants et volumes facturés sur deux années.
+- Vue compacte dépliable, deux colonnes sur les cartes larges et retour à l’onglet Finances après une indisponibilité temporaire.
+
 ## v1.1.1 — Compteurs et périodes
 
 - La carte sépare les appareils avant de rattacher les factures. En cas d’ambiguïté, elle ne choisit plus le premier ou le dernier compteur reçu.

@@ -1,5 +1,5 @@
 // Veolia Compteur Card · UI and both translations share one cache version.
-const VERSION = "1.1.1";
+const VERSION = "1.2.0";
 const TAG = "veolia-compteur-card";
 const periods = ["day", "week", "month", "year"];
 const tabs = [...periods,"finances"];
@@ -25,12 +25,22 @@ const labels = {
     compact:"Version compacte", period:"Onglet initial", variant:"Unité initiale", today:"Aujourd’hui",
     cost:"Coût estimé", retry:"Réessayer", actual:"Consommation", previous:"Semaine précédente",
     days:"jours", stats:"Statistiques journalières", help:"Touchez une barre pour le détail",
-    finances:"Finances", invoice:"Dernière facture TTC", next:"Prochaine échéance", plan:"Échéancier",
-    paid:"Payé", upcoming:"Prévu", unconfirmed:"Non confirmé", excluded:"Hors total",
-    confirmed:"Paiements confirmés", future:"À venir", total:"Total prévu", noPlan:"Aucun échéancier",
+    finances:"Finances", invoice:"Dernière facture TTC", next:"Prochain prélèvement", plan:"Échéancier",
+    paid:"Confirmé", upcoming:"Prévu", unconfirmed:"Non confirmé", excluded:"Hors total",
+    confirmed:"Confirmés", future:"À venir", noPlan:"Aucun échéancier",
     noData:"Échéancier indisponible", billed:"Dernier volume facturé", invoiced:"Factures TTC",
     billedYear:"Volume facturé", comparison:"Relevés − volume facturé", averagePrice:"Prix moyen TTC",
-    difference:"Facture − estimation", annualBills:"Totaux des documents disponibles",
+    difference:"Facture − estimation", annualBills:"Comparaison annuelle",
+    records:"Documents disponibles uniquement. Les périodes peuvent différer.",
+    debit:"Mensualisation", active:"Active", end:"Fin du plan", lastPaid:"Dernier paiement confirmé",
+    usual:"Mensualité habituelle", noNext:"Aucun prélèvement prévu", tomorrow:"Demain",
+    remaining:n=>`Dans ${n} jours`, paidOf:(a,b)=>`${a} payés sur ${b}`,
+    pending:"Sans confirmation", nextMark:"Prochain", billedIndex:"Dernier index facturé",
+    details:"Voir les détails", offline:"Données financières indisponibles pour le moment.",
+    compareHelp:"Pourquoi ces tirets ?", priceHelp:"Prix moyen, frais fixes inclus, distinct du tarif configuré.",
+    volumeHelp:"L’écart de volume exige une période datée et des relevés complets.",
+    billHelp:"Le prix moyen exige une facture unique sur la même période et un volume non nul.",
+    costHelp:"L’écart de coût exige une facture pour la même période, un tarif et des relevés complets.",
   },
   en: {
     water:"Water", day:"Day", week:"Week", month:"Month", year:"Year",
@@ -53,11 +63,21 @@ const labels = {
     cost:"Estimated cost", retry:"Retry", actual:"Consumption", previous:"Previous week",
     days:"days", stats:"Daily statistics", help:"Tap a bar for details",
     finances:"Finances", invoice:"Last invoice incl. tax", next:"Next instalment", plan:"Payment schedule",
-    paid:"Paid", upcoming:"Planned", unconfirmed:"Unconfirmed", excluded:"Excluded",
-    confirmed:"Confirmed payments", future:"Upcoming", total:"Plan total", noPlan:"No payment plan",
+    paid:"Confirmed", upcoming:"Planned", unconfirmed:"Unconfirmed", excluded:"Excluded",
+    confirmed:"Confirmed", future:"Upcoming", noPlan:"No payment plan",
     noData:"Payment schedule unavailable", billed:"Last billed volume", invoiced:"Invoices incl. tax",
     billedYear:"Billed volume", comparison:"Readings − billed volume", averagePrice:"Average price incl. tax",
-    difference:"Invoice − estimate", annualBills:"Totals from available records",
+    difference:"Invoice − estimate", annualBills:"Annual comparison",
+    records:"Available records only. Periods may differ.",
+    debit:"Payment plan", active:"Active", end:"Plan ends", lastPaid:"Last confirmed payment",
+    usual:"Usual instalment", noNext:"No upcoming payment", tomorrow:"Tomorrow",
+    remaining:n=>`In ${n} days`, paidOf:(a,b)=>`${a} paid out of ${b}`,
+    pending:"Not confirmed", nextMark:"Next", billedIndex:"Last billed index",
+    details:"Show details", offline:"Financial data is temporarily unavailable.",
+    compareHelp:"Why are some values missing?", priceHelp:"Average includes fixed charges, not the configured rate.",
+    volumeHelp:"Volume comparison needs a dated period and complete readings.",
+    billHelp:"Average price needs one matching invoice and non-zero volume.",
+    costHelp:"Cost comparison needs one matching invoice, complete readings and a rate for that period.",
   },
 };
 
@@ -68,6 +88,7 @@ const financial = {
   invoiced_year:"montant_facture_cette_annee amount_invoiced_this_year",
   invoiced_previous_year:"montant_facture_annee_precedente amount_invoiced_last_year",
   billed_volume:"dernier_volume_facture last_billed_volume",
+  billed_index:"dernier_index_facture last_billed_index",
   billed_start:"debut_de_periode_facturee billing_period_start",
   billed_end:"fin_de_periode_facturee billing_period_end",
   billed_year:"volume_facture_cette_annee volume_billed_this_year",
@@ -77,6 +98,13 @@ const financial = {
   invoice_delta:"ecart_facture_moins_estimation invoice_minus_estimate",
   next_payment:"prochain_prelevement_prevu next_scheduled_payment",
   next_payment_date:"date_du_prochain_prelevement next_payment_date",
+  usual_payment:"mensualite_habituelle usual_instalment",
+  last_payment:"dernier_prelevement_paye last_confirmed_payment",
+  last_payment_date:"date_du_dernier_prelevement_paye last_confirmed_payment_date",
+  plan_active:"mensualisation_avec_echeances_a_venir plan_with_upcoming_instalments",
+  plan_end:"fin_des_mensualites payment_plan_end",
+  plan_count:"nombre_de_mensualites instalment_count",
+  future_count:"mensualites_a_venir upcoming_instalments",
   plan_total:"total_des_mensualites payment_plan_total",
   plan_paid:"total_paye_confirme confirmed_payments_total",
   plan_future:"total_des_echeances_a_venir upcoming_payments_total",
@@ -130,6 +158,7 @@ const paths = {
   "alert-circle-outline":"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 7v6M12 16.5v.1",
   "help-circle-outline":"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 10a3 3 0 1 1 4 2.8q-1 .4-1 1.5M12 17v.1",
   "chevron-down":"M6 9l6 6 6-6",
+  calendar:"M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15h.1m4 0h.1m4 0h.1",
 };
 const icon = name => `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 const logo = `<svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
@@ -250,22 +279,72 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 .tabs,.switch{gap:2px;background:var(--tab);padding:4px;border-radius:14px}
 .tabs{margin-top:18px}
 .tabs.finance-tabs button{flex:1 1 auto;padding-inline:2px}
-.finance{margin-top:16px;font-variant-numeric:tabular-nums}
-.finance .pair{margin:0 0 16px}
-.finance .pair small{display:block;margin-top:3px}
-.finance .pair strong,.finance .metric b{overflow-wrap:anywhere}
-.finance .plan{border-radius:18px;background:var(--panel);border:1px solid var(--line);padding:14px}
-.finance .track{margin:10px 0}
-.finance .plan .metric{border:0;padding:5px 0}
-.finance .percent{font-weight:650;color:var(--accent);white-space:nowrap}
-.finance .due{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;font-size:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.finance{margin-top:16px;overflow-wrap:anywhere}
+.finance section,.finance button,.finance .row>*{min-width:0}
+.finance .panel{border-radius:18px;background:var(--panel);border:1px solid var(--line);padding:clamp(10px,3.4cqw,17px)}
+.finance .debit,.finance .invoice{display:block;width:100%;text-align:left}
+.finance .debit{position:relative;padding:6px 1px 18px}
+.finance .debit .stream{inset:0;width:100%;opacity:.2;mask-image:linear-gradient(90deg,transparent 12%,black 78%)}
+.finance .debit .row{flex-wrap:wrap;margin:5px 0}
+.finance .debit strong{font-size:clamp(34px,11cqw,47px);letter-spacing:-.055em;line-height:1.15}
+.finance .debit em{font-size:.64em;font-style:normal;color:var(--accent)}
+.finance .debit time{font-size:13px;color:var(--muted)}
+.finance .until{display:flex;align-items:center;gap:5px;color:var(--accent);background:#22dec414;border-radius:20px;padding:6px 9px;font-size:12px;font-weight:650}
+.finance .until .icon{width:16px;height:16px}
+.finance .track{margin:9px 0 7px;height:7px}
+.finance .progress{margin-top:10px;font-size:13px;text-align:left;width:100%}
+.finance .percent{font-weight:700;color:var(--accent);white-space:nowrap;flex-shrink:0}
+.finance .metric{font-size:12.5px;border-bottom:0;padding:6px 0}
+.finance .metric span{color:var(--muted)}
+.finance .metric b{flex-shrink:0;max-width:60%}
+.finance .pending{color:var(--warn);font-size:12px;padding:6px 0}
+.finance .counts{font-size:12px;color:var(--muted);flex-wrap:wrap;gap:4px}
+.finance .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(24px,1fr));margin:3px 0}
+.steps button{display:grid;place-items:center;min-height:34px;border-radius:10px}
+.steps i{display:grid;place-content:center;width:15px;height:15px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);font:700 11px/1 system-ui}
+.steps .paid i{background:var(--accent);border-color:var(--accent);color:var(--ink)}
+.steps .unconfirmed i{background:var(--warn);color:var(--ink);border-color:var(--warn)}
+.steps .excluded i{border-style:dashed}
+.steps .next i{border:2px solid var(--sky);color:var(--sky);box-shadow:0 0 0 3px #259afe27}
+.steps button[aria-pressed=true],.steps button:hover{background:var(--line)}
+.finance output:not([hidden]){display:block;border-radius:9px;padding:8px;background:var(--tab);font-size:12px;text-align:center;margin-bottom:6px}
+.finance details{margin-top:8px;padding-top:9px}
+.finance details[open]>summary{margin-bottom:6px}
+.finance summary{min-height:26px;font-size:12px}
+.finance .due{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;font-size:12px;padding:8px 0;border-top:1px solid var(--line)}
 .finance .due b{text-align:right}
 .finance .due time{color:var(--muted)}
-.finance .due .badge{font-size:11px}
+.finance .due .badge{font-size:11px;padding:4px 6px}
+.finance .invoice{border-bottom:1px solid var(--line);padding-bottom:11px;margin-bottom:6px}
+.finance .invoice .row{flex-wrap:wrap;margin-top:4px}
+.finance .invoice strong{font-size:24px;letter-spacing:-.75px}
+.finance .billing,.finance .annual{margin-top:13px}
+.finance .help small,.finance .note{display:block;line-height:1.45;margin-top:6px;font-size:11.5px}
+.finance .comparison{display:grid;grid-template-columns:auto minmax(24px,1fr) minmax(30%,auto);column-gap:10px;margin-top:12px;font-size:12px}
+.finance .comparison .row{grid-column:1/-1;margin-bottom:4px}
+.finance .change{color:var(--sky);font-weight:650}
+.finance .bar{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;min-height:28px;font-size:12px;text-align:right}
+.finance .bar span{color:var(--muted)}
+.finance .bar .track{margin:0;height:8px}
+.finance .bar+.bar .track i{background:var(--sky);opacity:.45}
+.finance .notice{font-size:13px;padding:12px 0;color:var(--muted)}
+.compact .finance .debit{padding:0 0 10px}
+.compact .finance .debit strong{font-size:26px}
+.compact .finance .debit .row{margin:2px 0}
+.compact .finance .progress{margin-top:6px}
+.compact .finance:has(.expand[open]) .mini{display:none}
+@container (min-width:670px){
+ ha-card:not(.compact) .finance{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+ ha-card:not(.compact) .finance .billing{margin-top:0}
+ ha-card:not(.compact) .finance .debit{padding-block:14px 23px}
+}
+@container (max-width:365px) or (670px <= width <= 760px){
+ .finance .due{grid-template-columns:1fr auto;gap:3px}.finance .due .badge{grid-row:2;justify-self:start}
+ .finance .due b{grid-column:2;grid-row:1 / 3}
+ .finance .until{font-size:11px;padding:5px 7px}
+}
 @container (max-width:310px){
  .finance-tabs{flex-wrap:wrap}.tabs.finance-tabs button:last-child{flex-basis:100%}
- .finance .due{grid-template-columns:1fr auto}.finance .due .badge{grid-row:2;justify-self:start}
- .finance .due b{grid-column:2;grid-row:1 / 3}
 }
 .tabs button,.switch button{flex:1;color:var(--muted);font-weight:600;min-height:34px;font-size:13px;border-radius:11px}
 .tabs button[aria-pressed=true],.switch button[aria-pressed=true]{color:var(--accent);background:var(--selected);box-shadow:0 2px 6px #00172622,inset 0 0 0 1px var(--line)}
@@ -330,7 +409,7 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 .foot strong{color:var(--fg);font-weight:550}
 summary{list-style:none;font-size:13px;color:var(--muted);font-weight:550}
 summary::-webkit-details-marker{display:none}
-details[open] summary .icon{transform:rotate(180deg)}
+details[open]>summary .icon{transform:rotate(180deg)}
 .metric{width:100%;font-size:13px;border-bottom:1px solid var(--line);padding:10px 0;text-align:left}
 .metric small{display:block;margin-top:1px}
 .metric b{text-align:right}
@@ -359,6 +438,28 @@ const asVolume = (amount,unit) => amount==null ? null : unit==="L" ? amount*1000
 const when = (d,lang,options) => d ? new Date(d+"T12:00:00Z").toLocaleDateString(lang,{timeZone:"UTC", ...options}) : "—";
 const fmt = (n,lang,precision=0) => n==null ? "—" : n.toLocaleString(lang,{minimumFractionDigits:precision,maximumFractionDigits:precision});
 const amount = (n,unit,lang) => n==null ? "—" : `${fmt(n,lang,unit==="€"?2:unit==="m³"?3:0)} ${unit}`;
+const validDay = d => typeof d==="string" && /^\d{4}-\d{2}-\d{2}$/.test(d)
+  && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10)===d;
+const shortDate = (d,lang) => validDay(d)?when(d,lang,{day:"numeric",month:"short",year:"numeric"}):"—";
+const billedVolume = (v,lang) => v==null?"—":`${v.toLocaleString(lang,{maximumFractionDigits:3})} m³`;
+
+function paymentPlan(rows,today) {
+  // An absent or incomplete schedule is not evidence that there are no payments.
+  if (!Array.isArray(rows) || rows.length>72 || rows.some((r,i)=>
+    !validDay(r?.date) || (i && rows[i-1].date>=r.date) || !Number.isFinite(r.amount) || r.amount<0
+  )) return null;
+  const items=rows.map(({date,amount,status})=>({
+    date,amount,status:status==="paid" || status==="excluded" ? status :
+      status==="upcoming" && date>=today ? "upcoming" : "unconfirmed",
+  }));
+  const active=items.filter(r=>r.status!=="excluded");
+  const paid=active.filter(r=>r.status==="paid");
+  const future=active.filter(r=>r.status==="upcoming");
+  const pending=active.filter(r=>r.status==="unconfirmed");
+  const sum=list=>list.reduce((cents,r)=>cents+Math.round(r.amount*100),0)/100;
+  return {items,count:active.length,paid:paid.length,future:future.length,next:future[0],
+    pending:pending.length,pendingAmount:sum(pending),futureAmount:sum(future)};
+}
 const keys = ["daily","weekly","monthly","yearly"];
 const metrics = ["average_7d","average_30d","average_90d","average_weekday","average_weekend","max_day","min_day","max_month","min_month","previous_year"];
 
@@ -395,7 +496,10 @@ class VeoliaCard extends HTMLElement {
   }
   setConfig(config) {
     const reset = !this.cfg || config.period!==this.cfg.period || config.meter!==this.cfg.meter;
-    if (reset) this.tab=Math.max(0,tabs.indexOf(config.period));
+    if (reset) {
+      this.tab=Math.max(0,tabs.indexOf(config.period));
+      this.restoreFinance=false;
+    }
     if (reset || this.cfg.unit!==config.unit) this.unit=units.includes(config.unit)?config.unit:null;
     this.cfg={...config};
     this.snapshot=null;
@@ -563,7 +667,16 @@ class VeoliaCard extends HTMLElement {
   action(event) {
     const button=event.target.closest("button");
     if (!button || button.disabled) { this.clearTip(); return; }
-    const {action,point,more,period,unit}=button.dataset;
+    const {action,point,more,period,unit,due}=button.dataset;
+    if (due!=null) {
+      const current=this.root.querySelector(".steps [aria-pressed=true]");
+      current?.setAttribute("aria-pressed","false");
+      const output=this.root.querySelector(".plan output");
+      output.hidden=current===button;
+      output.textContent=output.hidden?"":button.getAttribute("aria-label");
+      button.setAttribute("aria-pressed",String(!output.hidden));
+      return;
+    }
     if (point!=null) return this.pick(button);
     if (more && this.ids[more]) {
       this.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:this.ids[more]},bubbles:true,composed:true}));
@@ -571,7 +684,10 @@ class VeoliaCard extends HTMLElement {
     }
     if (action==="refresh") return this.refresh();
     if (action==="retry") this.request=null;
-    else if (period!=null) this.tab=+period;
+    else if (period!=null) {
+      this.tab=+period;
+      this.restoreFinance=false;
+    }
     else if (unit!=null) this.unit=units[+unit];
     else return;
     this.render();
@@ -616,52 +732,145 @@ class VeoliaCard extends HTMLElement {
     const sync=Number.isFinite(last.getTime())?last.toLocaleString(this.lang,{timeZone:this.zone,month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"—";
     return `${lines}<button class="sync" data-more="last_sync">${t.sync} · ${sync}</button>`;
   }
+  financeLine(key,label,value,note="") {
+    const tag=this.ids[key]?"button":"div";
+    return `<${tag} class="metric row" data-more="${key}">
+      <span>${label}${note?`<small>${note}</small>`:""}</span><b>${value}</b></${tag}>`;
+  }
+  disclosure(key,label,content) {
+    const open=this.root.querySelector(`details.${key}`)?.open;
+    return `<details class="${key}" ${open?"open":""}><summary>${label}${icon("chevron-down")}</summary>${content}</details>`;
+  }
+  nextDebit(plan) {
+    const {lang,t,today}=this;
+    const day=plan?plan.next?.date:this.state("next_payment_date");
+    const value=plan?plan.next?.amount:this.num("next_payment");
+    if (!validDay(day) || day<today) {
+      const empty=plan?!plan.items.length:this.num("plan_count")===0;
+      const none=plan || this.state("plan_active")==="off" || this.num("future_count")===0;
+      return `<div class="notice">${empty?t.noPlan:none?t.noNext:t.noData}</div>`;
+    }
+    // Both dates are calendar days in HA, so DST cannot change the countdown.
+    const days=(Date.parse(day)-Date.parse(today))/86400000;
+    const until=days===0?t.today:days===1?t.tomorrow:t.remaining(days);
+    const date=when(day,lang,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+    return `<button class="debit" data-more="next_payment">
+      <svg class="stream" viewBox="0 0 360 110" preserveAspectRatio="none" aria-hidden="true">
+        ${Array.from({length:9},(_,i)=>`<path d="M0 ${76+i*4} Q88 ${15+i*8} 184 78 T365 ${41+i*6}" stroke="currentColor" fill="none" stroke-width=".8"/>`).join("")}
+      </svg>
+      <span class="cap">${t.next}</span>
+      <span class="row"><strong>${value==null?"—":`${fmt(value,lang,2)} <em>€</em>`}</strong>
+        <span class="until">${icon("calendar")}${until}</span></span>
+      <time datetime="${day}">${date}</time></button>`;
+  }
+  timeline(plan) {
+    if (!plan?.items.length) return "";
+    const {lang,t}=this;
+    const dots=[],rows=[];
+    for (const item of plan.items) {
+      const {date,amount:value,status}=item;
+      const kind=item===plan.next?"next":status;
+      const label=item===plan.next?t.nextMark:t[status];
+      const style=status==="paid"?"good":status==="unconfirmed"?"warn":"unknown";
+      const text=shortDate(date,lang),money=amount(value,"€",lang);
+      const mark={paid:"✓",unconfirmed:"!",excluded:"×",next:"●",upcoming:""}[kind];
+      dots.push(`<button class="${kind}" data-due="${date}" aria-pressed="false"
+        aria-label="${text} · ${money} · ${label}"><i aria-hidden="true">${mark}</i></button>`);
+      rows.push(`<div class="due"><time>${text}</time><span class="badge ${style}">${label}</span><b>${money}</b></div>`);
+    }
+    const usual=this.num("usual_payment");
+    const detail=usual==null?"":this.financeLine("usual_payment",t.usual,amount(usual,"€",lang));
+    return `<div class="steps" role="group" aria-label="${t.plan}">${dots.join("")}</div><output hidden></output>
+      ${this.disclosure("schedule",t.plan,detail+rows.join(""))}`;
+  }
+  paymentSummary(plan,compact) {
+    const {lang,t}=this;
+    const count=plan?.count ?? this.num("plan_count");
+    if (!count) return "";
+    const paid=this.num("plan_paid"),total=this.num("plan_total");
+    const percent=this.num("plan_progress");
+    const future=plan?.future ?? this.num("future_count");
+    const upcoming=plan?.futureAmount ?? this.num("plan_future");
+    const active=future==null?this.state("plan_active")==="on":future>0;
+    const money=n=>amount(n,"€",lang);
+    const confirmed=plan?`${t.confirmed} · ${plan.paid}/${count}`:t.confirmed;
+    const progress=compact || paid==null || total==null?confirmed:t.paidOf(money(paid),money(total));
+    const pending=plan?.pending?`<div class="row pending"><span>${t.pending} · ${plan.pending}</span><b>${money(plan.pendingAmount)}</b></div>`:"";
+    return `${compact?"":`<div class="row"><b>${t.debit}</b>${active?`<span class="badge good">${t.active}</span>`:""}</div>`}
+      <button class="row progress" data-more="plan_paid"><span>${progress}</span>
+        ${percent==null?"":`<b class="percent">${fmt(percent,lang,Number.isInteger(percent)?0:2)} %</b>`}</button>
+      ${percent==null?"":`<div class="track"><i style="width:${Math.max(0,Math.min(100,percent))}%"></i></div>`}
+      ${compact || progress===confirmed?"":`<div class="counts">${confirmed}</div>`}
+      ${pending}${this.financeLine("plan_future",future==null?t.future:`${t.future} · ${future}`,money(upcoming))}`;
+  }
+  annualComparison(key,label) {
+    const {t,lang}=this,year=+this.today.slice(0,4);
+    const names=[key+"_year",key+"_previous_year"];
+    const values=names.map(k=>this.num(k));
+    const [current,previous]=values;
+    // Negative invoice totals are credits. Do not draw them as spending.
+    const max=Math.max(0,...values);
+    const delta=current!=null && current>=0 && previous>0?(current-previous)/previous*100:null;
+    const change=delta==null?"":`<span class="change">${delta>0?"↗ +":delta<0?"↘ ":""}${fmt(delta,lang,1)} %</span>`;
+    const bars=values.map((v,i)=>{
+      const value=key==="billed"?billedVolume(v,lang):amount(v,"€",lang);
+      const fill=v>0?`<i style="width:${100*v/max}%"></i>`:"";
+      return `<button class="bar" data-more="${names[i]}" aria-label="${label} · ${year-i} : ${value}">
+        <span>${year-i}</span><span class="track">${fill}</span><b>${value}</b></button>`;
+    }).join("");
+    return `<div class="comparison"><div class="row"><b>${label}</b>${change}</div>${bars}</div>`;
+  }
+  billing() {
+    const {t,lang}=this;
+    const start=this.state("billed_start"),end=this.state("billed_end");
+    const range=validDay(start) && validDay(end)?`${shortDate(start,lang)} – ${shortDate(end,lang)}`:"";
+    const price=this.num("invoice_price"),delta=this.num("invoice_delta"),volume=this.num("billed_volume_delta");
+    const help=[volume==null?t.volumeHelp:"",price==null?t.billHelp:"",delta==null?t.costHelp:""].filter(Boolean);
+    return `<section>
+      <div class="panel billing">
+        <button class="invoice" data-more="invoice_amount"><span class="cap">${t.invoice}</span>
+          <span class="row"><strong>${amount(this.num("invoice_amount"),"€",lang)}</strong>
+            <small>${shortDate(this.state("invoice_date"),lang)}</small></span></button>
+        ${this.financeLine("billed_volume",t.billed,billedVolume(this.num("billed_volume"),lang),range)}
+        ${this.financeLine("billed_index",t.billedIndex,billedVolume(this.num("billed_index"),lang))}
+        ${this.financeLine("billed_volume_delta",t.comparison,billedVolume(volume,lang))}
+        ${this.financeLine("invoice_price",t.averagePrice,price==null?"—":fmt(price,lang,4)+" €/m³")}
+        ${this.financeLine("invoice_delta",t.difference,amount(delta,"€",lang))}
+        ${price==null?"":`<small class="note">${t.priceHelp}</small>`}
+        ${help.length?this.disclosure("help",t.compareHelp,help.map(note=>`<small>${note}</small>`).join("")):""}
+      </div>
+      <div class="panel annual"><b>${t.annualBills}</b>
+        ${this.annualComparison("invoiced",t.invoiced)}${this.annualComparison("billed",t.billedYear)}
+        <small class="note">${t.records}</small>
+      </div></section>`;
+  }
   finances() {
     const {lang,t}=this;
-    const date=d=>typeof d==="string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d))
-      ? when(d,lang,{day:"numeric",month:"short",year:"numeric"}) : "—";
-    const euros=key=>amount(this.num(key),"€",lang);
-    const tile=(key,dateKey,label,style)=>`<button class="${style}" data-more="${key}">
-      <span class="small">${label}</span><strong>${euros(key)}</strong><small>${date(this.state(dateKey))}</small></button>`;
-    const line=(key,label,value,note="")=>`<button class="metric row" data-more="${key}">
-      <span>${label}${note?`<small>${note}</small>`:""}</span><b>${value}</b></button>`;
-    const percent=this.num("plan_progress");
     const schedule=this.state("plan_total")==="unavailable"?null:this.attr("plan_total","schedule");
-    const open=key=>this.root.querySelector(`details.${key}`)?.open?"open":"";
-    const rows=Array.isArray(schedule)?schedule.slice(0,72).map(row=>{
-      if (!row || typeof row!=="object" || typeof row.amount!=="number") return "";
-      const status=["paid","upcoming","excluded"].includes(row.status)?row.status:"unconfirmed";
-      const style=status==="paid"?"good":status==="upcoming"?"unknown":"warn";
-      return `<div class="due"><time>${date(row.date)}</time><span class="badge ${style}">${t[status]}</span>
-        <b>${amount(number(row.amount),"€",lang)}</b></div>`;
-    }).join(""):"";
-    const year=+this.today.slice(0,4);
-    const annual=["year","previous_year"].map((suffix,i)=>
-      line(`invoiced_${suffix}`,`${t.invoiced} · ${year-i}`,euros(`invoiced_${suffix}`))+
-      line(`billed_${suffix}`,`${t.billedYear} · ${year-i}`,amount(this.num(`billed_${suffix}`),"m³",lang))
-    ).join("");
-    const range=`${date(this.state("billed_start"))} – ${date(this.state("billed_end"))}`;
-    return `<section class="finance">
-      <div class="pair">${tile("invoice_amount","invoice_date",t.invoice,"actual")}
-        ${tile("next_payment","next_payment_date",t.next,"estimate")}</div>
-      <div class="plan">${rows?`
-        <div class="row"><b>${t.confirmed}</b><span class="percent">${percent==null?"—":fmt(percent,lang,2)+" %"}</span></div>
-        ${percent==null?"":`<div class="track"><i style="width:${Math.max(0,Math.min(100,percent))}%"></i></div>`}
-        ${line("plan_paid",t.paid,euros("plan_paid"))}${line("plan_future",t.future,euros("plan_future"))}
-        ${line("plan_total",t.total,euros("plan_total"))}
-        <details class="schedule" ${open("schedule")}><summary>${t.plan} · ${schedule.length}${icon("chevron-down")}</summary>${rows}</details>`
-        :`<span class="small">${Array.isArray(schedule)?t.noPlan:t.noData}</span>`}</div>
-      ${line("billed_volume",t.billed,amount(this.num("billed_volume"),"m³",lang),range)}
-      ${this.num("billed_volume_delta")==null?"":line("billed_volume_delta",t.comparison,amount(this.num("billed_volume_delta"),"m³",lang))}
-      ${this.num("invoice_price")==null?"":line("invoice_price",t.averagePrice,fmt(this.num("invoice_price"),lang,4)+" €/m³")}
-      ${this.num("invoice_delta")==null?"":line("invoice_delta",t.difference,euros("invoice_delta"))}
-      <details class="annual" ${open("annual")}><summary>${t.annualBills}${icon("chevron-down")}</summary>${annual}</details>
-    </section>`;
+    const plan=paymentPlan(schedule,this.today);
+    const next=this.nextDebit(plan);
+    const summary=this.paymentSummary(plan,false);
+    const last=this.num("last_payment");
+    const full=summary || plan?.items.length?`<div class="panel plan">${summary}
+      ${summary?this.financeLine("plan_end",t.end,shortDate(this.state("plan_end"),lang)):""}
+      ${last==null?"":this.financeLine("last_payment",t.lastPaid,amount(last,"€",lang),shortDate(this.state("last_payment_date"),lang))}
+      ${this.timeline(plan)}</div>`:"";
+    if (!this.cfg.compact) return `<section class="finance"><section>${next}${full}</section>${this.billing()}</section>`;
+    return `<section class="finance">${next}<div class="mini">${this.paymentSummary(plan,true)}
+      ${this.financeLine("invoice_amount",t.invoice,amount(this.num("invoice_amount"),"€",lang))}</div>
+      ${this.disclosure("expand",t.details,full+this.billing())}</section>`;
   }
   render() {
     if (!this.ids) return;
-    const enabled=Object.keys(financial).some(key=>this.state(key) && this.state(key)!=="unavailable");
-    if (!enabled && this.tab===periods.length) this.tab=0;
+    const states=Object.keys(financial).map(key=>this.state(key)).filter(Boolean);
+    const enabled=states.length>0;
+    if (!enabled && this.tab===periods.length) {
+      this.restoreFinance=true;
+      this.tab=0;
+    } else if (enabled && this.restoreFinance) {
+      this.tab=periods.length;
+      this.restoreFinance=false;
+    }
     const {t,lang,tab,latest}=this;
     const inFinance=tab===periods.length;
     const unit=this.chosen=this.unit || (tab?"m³":"L");
@@ -677,7 +886,7 @@ class VeoliaCard extends HTMLElement {
       </header>
       <nav class="tabs ${enabled?"finance-tabs":""}">${(enabled?tabs:periods).map((p,i)=>`<button data-period="${i}" aria-pressed="${i===tab}">${t[p]}</button>`).join("")}</nav>`;
     if (inFinance) {
-      this.root.innerHTML=header+this.finances();
+      this.root.innerHTML=header+(states.every(v=>v==="unavailable")?`<div class="empty">${t.offline}</div>`:this.finances());
       return;
     }
     const wasOpen=this.root.querySelector("details.meter")?.open;

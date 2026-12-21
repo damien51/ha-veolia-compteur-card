@@ -18,6 +18,12 @@ Mois en euros sur ordinateur, thème clair.
 
 ![Coût mensuel, histogramme des coûts journaliers et prévision](images/veolia-desktop.png)
 
+Finances sur ordinateur, avec un prélèvement sans confirmation et une échéance hors total.
+
+![Échéancier, dernière facture et comparaison annuelle](images/finances-desktop.png)
+
+[Finances sur mobile](images/finances-mobile.png) · [Version compacte](images/finances-compact.png)
+
 ## Installation
 
 ### Marketplace / HACS
@@ -32,7 +38,7 @@ Mois en euros sur ordinateur, thème clair.
 Téléchargez [ha-veolia-compteur-card.js](https://github.com/damien51/ha-veolia-compteur-card/releases/latest/download/ha-veolia-compteur-card.js) et copiez-le dans `www/` du dossier de configuration. Dans **Paramètres → Tableaux de bord → ⋮ → Ressources**, ajoutez un **Module JavaScript** :
 
 ```text
-/local/ha-veolia-compteur-card.js?v=1.1.1
+/local/ha-veolia-compteur-card.js?v=1.2.0
 ```
 
 Rechargez la page. Pour les mises à jour manuelles, remplacez le fichier et adaptez `?v=`. Ne chargez qu’une seule copie du module, y compris si vous utilisiez déjà `frontend.extra_module_url`.
@@ -72,14 +78,19 @@ Avec plusieurs abonnements, ajoutez une carte par compteur et choisissez le num�
 - **Jour** : le dernier relevé publié et les sept derniers jours. La goutte représente le pourcentage du seuil de surconsommation.
 - **Semaine** : du lundi au dimanche de la semaine du relevé. La ligne pointillée montre la semaine précédente si les données sont disponibles. La goutte compare les deux volumes hebdomadaires.
 - **Mois et année** : consommation et coût estimé de la période, avec projection en fin de période. La goutte compare la consommation à la projection, pas à un budget.
-- **Finances** (intégration v1.15.0 ou ultérieure) : activez **Configurer → Factures et mensualisation** sur l’abonnement concerné. Le cinquième onglet affiche la dernière facture TTC, la prochaine échéance, les paiements confirmés, le dernier volume facturé et les comparaisons disponibles. Dépliez l’échéancier ou les totaux annuels pour le détail. Les dates et montants deviennent visibles aux utilisateurs ayant accès aux entités de la carte. Sans les capteurs financiers, la carte conserve ses quatre onglets et revient à **Jour** si nécessaire.
-- **Graphiques** : touchez une barre ou utilisez les flèches du clavier pour lire le détail. Les variations en pourcentage concernent les volumes, même si vous choisissez l’euro.
+- **Finances** (intégration v1.15.0 ou ultérieure) : activez **Configurer → Factures et mensualisation** sur l’abonnement concerné. Les dates et montants deviennent visibles aux utilisateurs ayant accès aux entités de la carte. Sans les capteurs financiers, la carte conserve ses quatre onglets de consommation.
+- **Graphiques de consommation** : touchez une barre ou utilisez les flèches du clavier pour lire le détail. Les variations en pourcentage concernent les volumes, même si vous choisissez l’euro.
 - **Détails du compteur** : moyennes, records, année précédente et dernière synchronisation. Touchez une mesure pour ouvrir sa fiche Home Assistant.
 - **Alertes** : surconsommation, suspicion de fuite, vacances, retard et écarts de données. Le relevé peut avoir plusieurs jours de retard. Il ne s’agit pas d’une détection de fuite en temps réel.
 
-Un prélèvement **Prévu** est classé selon sa date. Un prélèvement passé sans confirmation reste **Non confirmé**. Les totaux annuels portent sur les documents disponibles, par date d’émission pour les factures et date de fin de période pour les volumes. Une valeur inconnue est représentée par un tiret.
+### Lire l’onglet Finances
 
-Le format compact masque le graphique, le bloc de prévision et la ligne index/tarif. La carte ne nécessite aucune autre carte personnalisée.
+- **Prochain prélèvement** : le compte à rebours suit le calendrier de Home Assistant. La barre indique la part du montant total dont le paiement est confirmé. Le compteur, lui, indique le nombre d’échéances confirmées.
+- **Échéancier** : touchez une pastille pour afficher sa date, son montant et son statut, ou dépliez la liste. Une coche indique un paiement confirmé, le point bleu la prochaine échéance, un cercle vide un prélèvement prévu. Le point d’exclamation indique une absence de confirmation, pas un impayé. Les lignes marquées d’une croix restent consultables mais ne comptent ni dans les totaux ni dans le nombre d’échéances.
+- **Facturation** : la dernière facture et le dernier volume facturé peuvent concerner des périodes différentes. La carte reprend uniquement les écarts calculés par l’intégration. Le prix moyen inclut les frais fixes et ne remplace pas le tarif configuré. Un tiret indique une valeur inconnue. Dépliez **Pourquoi ces tirets ?** pour voir les conditions de calcul.
+- **Comparaison annuelle** : touchez une barre pour ouvrir le capteur correspondant. Les totaux portent sur les documents disponibles, par date d’émission pour les factures et date de fin de période pour les volumes. Les pourcentages comparent ces totaux, sans correction de durée. Ils ne sont pas calculés si une valeur manque, si la base est nulle ou si un total est négatif.
+
+Le format compact masque le graphique de consommation, le bloc de prévision et la ligne index/tarif. Dans Finances, il résume les prélèvements et la dernière facture. **Voir les détails** redonne accès à l’échéancier et aux comparaisons. La carte ne nécessite aucune autre carte personnalisée.
 
 ## Dépannage
 
@@ -95,7 +106,7 @@ Le bouton d’actualisation demande une synchronisation à l’intégration. Il 
 
 ## English quick start
 
-The optional **Finances** tab requires Veolia Compteur v1.15.0 or later. Enable **Invoices and instalments** for the selected subscription to display invoices, confirmed payments and the payment schedule. Earlier versions retain the four consumption tabs.
+The optional **Finances** tab requires Veolia Compteur v1.15.0 or later. Enable **Invoices and instalments** for the selected subscription. Tap a dot to inspect a payment or a bar to open an annual total. Unconfirmed does not mean unpaid. Excluded instalments are not counted. Annual totals cover available records only and may span different periods. In compact mode, select **Show details** for the full schedule and comparisons. Earlier versions retain the four consumption tabs.
 
 Install [Veolia Compteur](https://github.com/damien51/ha-veolia-compteur) v1.12.0 or later first. Add this repository as a custom **Dashboard** plugin in the Marketplace, install it, then refresh your browser. Select **Veolia Compteur** in the card picker or use `type: custom:veolia-compteur-card`. With multiple subscriptions, pick a meter in the visual editor. The card uses Home Assistant's daily statistics, not live meter readings.
 

@@ -135,3 +135,106 @@ test("local midnight updates the calendar even if entity states are unchanged",(
   c.hass = h;
   assert.match(c.root.innerHTML,/Factures TTC · 2027/);
 });
+
+function finances(fields={},schedule,language="fr") {
+  const h=home();
+  h.language=language;
+  addMeter(h,"a","100","90");
+  for (const [key,value] of Object.entries(fields)) {
+    const id=`sensor.a_veolia_compteur_100_${key}`;
+    h.entities[id]={device_id:"a",translation_key:key};
+    h.states[id]={state:String(value),attributes:key==="plan_total"?{schedule}:{}};
+  }
+  return card(h,"100");
+}
+
+test("only explicit confirmations count; excluded rows remain inspectable outside totals",()=>{
+  clock.instant="2026-06-15T12:00:00Z";
+  const c=finances({plan_total:100,plan_paid:10,plan_progress:10,plan_end:"2026-07-14"},[
+    {date:"2026-03-14",amount:10,status:"paid"},
+    {date:"2026-04-14",amount:15.10,status:"unconfirmed"},
+    {date:"2026-05-14",amount:14.90,status:"unexpected"},
+    {date:"2026-06-14",amount:25,status:"excluded"},
+    {date:"2026-07-14",amount:60,status:"upcoming"},
+  ]);
+  const html=c.root.innerHTML;
+  assert.match(html,/Confirmés · 1\/4/);
+  assert.match(html,/Sans confirmation · 2.*30,00 €/);
+  assert.match(html,/À venir · 1.*60,00 €/);
+  assert.match(html,/25,00 € · Hors total/);
+  assert.match(html,/Dans 29 jours/);
+  assert.doesNotMatch(html,/impayé|unexpected/i);
+  c.setConfig({...c.cfg,compact:true});
+  const [mini,details]=c.root.innerHTML.split('<details class="expand"');
+  assert.match(mini,/Confirmés · 1\/4/);
+  assert.match(mini,/Sans confirmation · 2/);
+  assert.doesNotMatch(mini,/data-due|Comparaison annuelle/);
+  assert.match(details,/data-due/);
+});
+
+test("the HA calendar sets the countdown across DST and never turns a past due date into a payment",()=>{
+  clock.instant="2026-03-28T22:30:00Z";
+  const c=finances({plan_total:33,plan_paid:0,plan_future:33},[
+    {date:"2026-03-30",amount:33,status:"upcoming"},
+  ],"en");
+  assert.match(c.root.innerHTML,/In 2 days/);
+  clock.instant="2026-03-28T23:30:00Z";
+  c.hass=c.h;
+  assert.match(c.root.innerHTML,/Tomorrow/);
+  clock.instant="2026-03-29T22:30:00Z";
+  c.hass=c.h;
+  assert.match(c.root.innerHTML,/Today/);
+  clock.instant="2026-03-30T22:30:00Z";
+  c.hass=c.h;
+  assert.match(c.root.innerHTML,/No upcoming payment/);
+  assert.match(c.root.innerHTML,/Not confirmed · 1.*33.00 €/);
+  assert.match(c.root.innerHTML,/Confirmed · 0\/1/);
+  assert.match(c.root.innerHTML,/Upcoming · 0.*0.00 €/);
+});
+
+test("empty, missing, invalid and unavailable schedules are distinct from a settled plan",()=>{
+  const fields={plan_total:"unknown"};
+  assert.match(finances(fields,[]).root.innerHTML,/Aucun échéancier/);
+  for (const schedule of [undefined,{},[{date:"2026-02-31",amount:13,status:"paid"}],
+    [{date:"2026-02-01",amount:"<script>",status:"paid"}]]) {
+    const html=finances(fields,schedule).root.innerHTML;
+    assert.match(html,/Échéancier indisponible/);
+    assert.doesNotMatch(html,/Aucun échéancier|data-due|<script>/);
+  }
+  const past=[{date:"2026-01-03",amount:25,status:"paid"}];
+  assert.match(finances({plan_total:25,plan_paid:25},past).root.innerHTML,/Aucun prélèvement prévu/);
+  assert.doesNotMatch(finances({plan_total:"unavailable"},past).root.innerHTML,/25,00 €/);
+});
+
+test("annual totals are compared separately; missing records, credits and zero baselines have no percent",()=>{
+  const c=finances({invoiced_year:120,invoiced_previous_year:100,billed_year:8,billed_previous_year:10});
+  assert.match(c.root.innerHTML,/↗ \+20,0 %/);
+  assert.match(c.root.innerHTML,/↘ -20,0 %/);
+  assert.match(c.root.innerHTML,/Pourquoi ces tirets/);
+  for(const [now,before] of [[0,0],[10,0],[-15,100],[10,-5],["unknown",80],[12,"unavailable"]]){
+    const html=finances({invoiced_year:now,invoiced_previous_year:before}).root.innerHTML;
+    assert.doesNotMatch(html,/class="change"|NaN|Infinity|width:-/);
+  }
+  const zero=finances({invoiced_year:0,invoiced_previous_year:10,invoice_delta:0,invoice_price:3,billed_volume_delta:0});
+  assert.match(zero.root.innerHTML,/↘ -100,0 %/);
+  assert.doesNotMatch(zero.root.innerHTML,/Pourquoi ces tirets/);
+});
+
+test("a temporary outage hides stale amounts, then restores Finances unless another tab was chosen",()=>{
+  const c=finances();
+  const up=c.h,states={...up.states};
+  const id=c.ids.invoice_amount;
+  c.hass={...up,states:{...states,[id]:{state:"unavailable",attributes:{}}}};
+  assert.match(c.root.innerHTML,/Données financières indisponibles/);
+  assert.doesNotMatch(c.root.innerHTML,/90,00/);
+  delete states[id];
+  c.hass={...up,states};
+  assert.doesNotMatch(c.root.innerHTML,/data-period="4"/);
+  c.hass=up;
+  assert.match(c.root.innerHTML,/90,00 €/);
+  c.hass={...up,states};
+  c.action({target:{closest:()=>({dataset:{period:"1"}})},detail:1});
+  c.hass=up;
+  assert.equal(c.tab,1);
+  assert.doesNotMatch(c.root.innerHTML,/90,00 €/);
+});
