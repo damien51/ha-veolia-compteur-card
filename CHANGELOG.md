@@ -1,5 +1,11 @@
 # Veolia Compteur Card
 
+## En développement
+
+- Ajout du mode discret pour les écrans partagés, désactivé par défaut.
+- Vérification du rattachement à l’appareil pour les finances et le bouton d’actualisation.
+- Exécution des tests de la carte dans GitHub Actions.
+
 ## v1.3.0 — Prix de l’eau et fiabilité
 
 - Affiche les sept capteurs financiers de l’intégration v1.17.0 : fiabilité du prix facturé, deux prix TTC estimés (avec et sans abonnement), deux moyennes annuelles, évolution annuelle et source du tarif des prévisions.

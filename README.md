@@ -70,8 +70,17 @@ compact: false
 | `unit` | `L`, `m³`, `€` | L pour le jour, m³ pour les autres périodes |
 | `theme` | `auto`, `light`, `dark` | `auto` |
 | `compact` | `true` ou `false` | `false` |
+| `privacy` | Mode discret pour les écrans partagés | `false` |
 
 Avec plusieurs abonnements, ajoutez une carte par compteur et choisissez le numéro correspondant dans chaque éditeur. Les libellés suivent la langue de Home Assistant (français ou anglais).
+
+### Mode discret
+
+Sur une tablette partagée, activez **Mode discret** dans l’éditeur ou ajoutez `privacy: true` à la configuration de la carte. La carte masque les montants, le tarif, l’onglet Finances et l’alerte Vacances. Elle demande uniquement les statistiques de volume. Si vous aviez sélectionné Finances ou l’euro, la carte revient à la consommation ou à une unité de volume.
+
+Ce réglage concerne uniquement cette carte. Les droits Home Assistant, la collecte et les autres vues restent inchangés. Le titre personnalisé, les volumes, l’index et les alertes de fuite et de surconsommation restent visibles.
+
+L’affichage des finances et le bouton d’actualisation nécessitent que Home Assistant permette de rattacher les entités au même appareil. Si le registre est indisponible, les volumes restent consultables lorsque les noms permettent de reconnaître le compteur.
 
 ## Comprendre l’affichage
 

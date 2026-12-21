@@ -22,6 +22,7 @@ const labels = {
       "Pic journalier","Minimum journalier","Mois maximal","Mois minimal","Année précédente"],
     choose:"Choisissez un compteur dans l’éditeur de la carte.", none:"Aucun compteur Veolia détecté.",
     title:"Titre", meter:"Compteur", theme:"Apparence", auto:"Automatique", dark:"Nuit", light:"Clair",
+    privacy:"Mode discret (masquer montants et vacances)",
     compact:"Version compacte", period:"Onglet initial", variant:"Unité initiale", today:"Aujourd’hui",
     cost:"Coût estimé", retry:"Réessayer", actual:"Consommation", previous:"Semaine précédente",
     days:"jours", stats:"Statistiques journalières", help:"Touchez une barre pour le détail",
@@ -85,6 +86,7 @@ const labels = {
       "Daily peak","Daily low","Peak month","Lowest month","Previous year"],
     choose:"Select a meter in the card editor.", none:"No Veolia meter detected.",
     title:"Title", meter:"Meter", theme:"Appearance", auto:"Automatic", dark:"Dark", light:"Light",
+    privacy:"Privacy mode (hide amounts and vacation alerts)",
     compact:"Compact layout", period:"Initial tab", variant:"Initial unit", today:"Today",
     cost:"Estimated cost", retry:"Retry", actual:"Consumption", previous:"Previous week",
     days:"days", stats:"Daily statistics", help:"Tap a bar for details",
@@ -224,6 +226,14 @@ const paths = {
 const icon = name => `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 const logo = `<svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
   <path d="M5 16C11 16 15 10 18 5Q22 11 25 13M4 22C13 23 20 12 30 18M6 28C16 30 21 18 31 24M15 32Q24 26 28 29" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round"/></svg>`;
+function belongsToMeter(entity,key,id) {
+  if (entity?.platform && entity.platform!=="veolia_compteur") return false;
+  // Never infer a service target or financial account from its display name alone.
+  if (key==="refresh") return id.startsWith("button.") && !!entity?.device_id;
+  if (Object.hasOwn(financial,key)) return !!entity?.device_id;
+  return true;
+}
+
 function meters(h,cache={}) {
   // States can appear or disappear without an entity registry update.
   const names = Object.keys(h.states).filter(id=>id.includes("veolia_compteur_"));
@@ -243,7 +253,7 @@ function meters(h,cache={}) {
       const match = suffixKey.get(tail.slice(i+1));
       if (match) { sub=tail.slice(0,i); key ||= match; break; }
     }
-    if (!key) continue;
+    if (!key || !belongsToMeter(h.entities?.[id],key,id)) continue;
     parsedKeys.set(id,key);
     sub ||= tail.split("_")[0];
     const owner = h.entities?.[id]?.device_id;
@@ -278,7 +288,9 @@ function meters(h,cache={}) {
     const entity = h.entities[id];
     const ids = groups.get(owners.get(entity.device_id));
     const key = parsedKeys.get(id) || entity.translation_key;
-    if (ids && Object.hasOwn(suffixes,key) && !Object.hasOwn(ids,key)) ids[key]=id;
+    if (ids && Object.hasOwn(suffixes,key) && belongsToMeter(entity,key,id) && !Object.hasOwn(ids,key)) {
+      ids[key]=id;
+    }
   }
   // Registry-only devices must not appear in the card or its selector.
   for (const [sub,ids] of groups) {
@@ -571,6 +583,11 @@ class VeoliaCard extends HTMLElement {
     });
   }
   setConfig(config) {
+    if (this.cfg?.privacy!==config.privacy) {
+      this.request=null;
+      this.rows=null;
+      this.historyError=false;
+    }
     const reset = !this.cfg || config.period!==this.cfg.period || config.meter!==this.cfg.meter;
     if (reset) {
       this.tab=Math.max(0,tabs.indexOf(config.period));
@@ -628,24 +645,27 @@ class VeoliaCard extends HTMLElement {
   async loadHistory() {
     if (!this.latest || this.cfg.compact) return;
     const sub=this.sub, sync=this.state("last_sync");
-    const key=[sub,this.latest,sync,this.zone,this.state("water_price"),this.state("yearly_cost"),this.state("monthly_cost")].join("|");
+    const prices=this.cfg.privacy ? ["private"] :
+      [this.state("water_price"),this.state("yearly_cost"),this.state("monthly_cost")];
+    const key=[sub,this.latest,sync,this.zone,...prices].join("|");
     if (this.request===key) return;
     this.request=key;
     this.historyError=false;
     this.rows=null;
     const water=`veolia_compteur:eau_${sub}`,cost=`veolia_compteur:cout_${sub}`;
+    const sources=this.cfg.privacy?[water]:[water,cost];
     // Include a day on either side. Group by HA's calendar, not the browser timezone.
     const start=shift(this.latest.slice(0,4)+"-01-01",-15);
     try {
       const data=await this.h.callWS({
-        type:"recorder/statistics_during_period",statistic_ids:[water,cost],
+        type:"recorder/statistics_during_period",statistic_ids:sources,
         period:"day",types:["state"],start_time:start+"T00:00:00Z",
         end_time:shift(this.latest,2)+"T00:00:00Z",
       });
       if (this.request!==key) return;
       const rows=new Map();
       const dateFmt=this.calendar;
-      for (const id of [water,cost]) {
+      for (const id of sources) {
         for (const row of data[id] || []) {
           const d=dateFmt.format(new Date(row.start));
           if (d>this.latest) continue;
@@ -981,7 +1001,8 @@ class VeoliaCard extends HTMLElement {
   }
   render() {
     if (!this.ids) return;
-    const states=Object.keys(financial).map(key=>this.state(key)).filter(Boolean);
+    const discreet=!!this.cfg.privacy;
+    const states=discreet?[]:Object.keys(financial).map(key=>this.state(key)).filter(Boolean);
     const enabled=states.length>0;
     if (!enabled && this.tab===periods.length) {
       this.restoreFinance=true;
@@ -992,9 +1013,10 @@ class VeoliaCard extends HTMLElement {
     }
     const {t,lang,tab,latest}=this;
     const inFinance=tab===periods.length;
-    const unit=this.chosen=this.unit || (tab?"m³":"L");
+    const choices=discreet?units.slice(0,2):units;
+    const unit=this.chosen=choices.includes(this.unit)?this.unit:(tab?"m³":"L");
     const whenRead=when(latest,lang,{day:"numeric",month:"short"});
-    const unitBar=`<div class="switch">${units.map((u,i)=>`<button data-unit="${i}" aria-pressed="${unit===u}">${u}</button>`).join("")}</div>`;
+    const unitBar=`<div class="switch">${choices.map((u,i)=>`<button data-unit="${i}" aria-pressed="${unit===u}">${u}</button>`).join("")}</div>`;
     const title=this.cfg.title || t.water;
     const subtitle=this.message || `${t.read} · ${whenRead}`;
     const header=`
@@ -1011,7 +1033,7 @@ class VeoliaCard extends HTMLElement {
     const wasOpen=this.root.querySelector("details.meter")?.open;
     const key=keys[tab];
     const isYear=tab===3, money=unit==="€";
-    const volume=this.num(key), cost=this.num(key+"_cost");
+    const volume=this.num(key), cost=discreet?null:this.num(key+"_cost");
     const m3=volume==null?null:tab?volume:volume/1000;
     const main=money?cost:asVolume(m3,unit);
     const mainText=main==null?"—":fmt(main,lang,money?2:unit==="L"?0:3);
@@ -1028,10 +1050,10 @@ class VeoliaCard extends HTMLElement {
       latest?`${when(shift(latest,-((new Date(latest+"T12:00:00Z").getUTCDay()+6)%7)),lang,{day:"numeric",month:"short"})} – ${whenRead}`:"—",
       when(this.today,lang,{month:"long",year:"numeric"}),this.today.slice(0,4),
     ][tab];
-    const price=this.num("water_price");
+    const price=discreet?null:this.num("water_price");
     const summary=(k,text,style)=>`<button class="${style}" data-more="${k}${money?"_cost":""}">
       <span class="small">${text}</span><strong>${amount(this.num(money?k+"_cost":k),money?"€":"m³",lang)}</strong>
-      <small>${amount(this.num(money?k:k+"_cost"),money?"m³":"€",lang)}</small></button>`;
+      ${discreet?"":`<small>${amount(this.num(money?k:k+"_cost"),money?"m³":"€",lang)}</small>`}</button>`;
     this.root.innerHTML=header+`
       <div class="overview">
       <section class="hero row">
@@ -1041,7 +1063,7 @@ class VeoliaCard extends HTMLElement {
         <div class="reading">
           <div class="when">${periodText}</div>
           <button data-more="${key}${money?"_cost":""}" class="value ${mainText.length>8?"wide":mainText.length>5?"long":""}">${mainText} <span>${unit}</span></button>
-          <div class="secondary"><button data-more="${key}${money?"":"_cost"}" title="${money?t.actual:t.cost}">${other}</button></div>
+          ${discreet?"":`<div class="secondary"><button data-more="${key}${money?"":"_cost"}" title="${money?t.actual:t.cost}">${other}</button></div>`}
           ${delta==null?"":`<button class="delta" data-more="${changeKey}"><span class="badge ${delta>0?"warn":"good"}">${delta>0?"↗ +":delta<0?"↘ ":""}${fmt(delta,lang,2)} %</span>${money?t.volume+" · ":""}${t.compare[tab]}</button>`}
         </div>
         <div class="gauge">${droplet(level)}${level==null?"":`<div><b>${fmt(level*100,lang)} %</b><small>${tab===0?t.threshold:tab===1?t.prior:t.projected}</small></div>`}</div>
@@ -1055,7 +1077,7 @@ class VeoliaCard extends HTMLElement {
       </section>`}
       <div class="status">
         ${this.status("suspected_leak",t.leak)}${this.status("high_usage",t.high)}
-        ${this.state("away_usage")==="on"?this.status("away_usage",t.away):""}
+        ${!discreet && this.state("away_usage")==="on"?this.status("away_usage",t.away):""}
         ${this.state("reading_overdue")==="on"?this.status("reading_overdue",t.overdue):""}
       </div>
       ${diff || this.state("consistency_problem")==="on"?`<button class="issue warn" data-more="${diff?diffKey:"consistency_problem"}">
@@ -1063,7 +1085,7 @@ class VeoliaCard extends HTMLElement {
         ${diff?`<b>${diff>0?"+":""}${amount(diff,"L",lang)}</b>`:""}</button>`:""}
       <div class="foot">
         <button data-more="index">${t.index} &nbsp;<strong>${amount(this.num("index"),"m³",lang)}</strong></button>
-        <button data-more="water_price">${t.rate} &nbsp;<strong>${price==null?"—":fmt(price,lang,4)+" €/m³"}</strong></button>
+        ${discreet?"":`<button data-more="water_price">${t.rate} &nbsp;<strong>${price==null?"—":fmt(price,lang,4)+" €/m³"}</strong></button>`}
       </div>
       <details class="meter" ${wasOpen?"open":""}><summary>${t.more}${icon("chevron-down")}</summary>${this.details()}</details>`;
     this.loadHistory();
@@ -1099,11 +1121,12 @@ class VeoliaEditor extends HTMLElement {
         select("meter",["auto",...groups.keys()]),
         select("period",tabs),select("unit",["auto",...units]),
         select("theme",["auto","light","dark"]),{name:"compact",selector:{boolean:{}}},
+        {name:"privacy",selector:{boolean:{}}},
       ];
     }
     if (this.last!==this.config) {
       this.last=this.config;
-      this.form.data={title:t.water,period:"day",meter:"auto",unit:"auto",theme:"auto",compact:false,...this.config};
+      this.form.data={title:t.water,period:"day",meter:"auto",unit:"auto",theme:"auto",compact:false,privacy:false,...this.config};
     }
   }
 }

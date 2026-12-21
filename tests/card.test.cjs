@@ -437,3 +437,60 @@ test("new financial suffixes resolve without translation keys in both languages"
     for (const [key,id] of Object.entries(expected)) assert.equal(c.ids?.[key],id,`${index} ${key}`);
   }
 });
+
+test("privacy mode suppresses finance, tariffs, costs and vacation on every tab",()=>{
+  const c=finances({daily_cost:11.5,monthly_cost:51,water_price:4.3,away_usage:"on",high_usage:"on"});
+  assert.match(c.root.innerHTML,/90,00/);
+  for (const compact of [false,true]) {
+    for (const period of ["finances","day","week","month","year"]) {
+      c.setConfig({...c.cfg,compact,period,unit:"€",privacy:true});
+      assert.doesNotMatch(c.root.innerHTML,/€|Finances|Vacances|water_price|_cost|away_usage|data-period="4"/);
+      assert.match(c.root.innerHTML,/data-more="high_usage"/);
+      assert.notEqual(c.chosen,"€");
+    }
+  }
+  c.setConfig({...c.cfg,period:"finances",privacy:false});
+  assert.match(c.root.innerHTML,/90,00/);
+});
+
+test("enabling privacy ignores pending cost history and only requests water",async()=>{
+  const c=finances();
+  const water="veolia_compteur:eau_100",cost="veolia_compteur:cout_100";
+  c.h.states[c.ids.daily].attributes.date_releve="2026-06-14";
+  const requests=[];
+  c.h.callWS=({statistic_ids})=>new Promise(resolve=>requests.push({ids:[...statistic_ids],resolve}));
+  c.setConfig({...c.cfg,period:"day",unit:"€"});
+  c.setConfig({...c.cfg,privacy:true});
+  assert.deepEqual(requests.map(r=>r.ids),[[water,cost],[water]]);
+  const row={start:Date.parse("2026-06-14T12:00Z"),state:40};
+  requests[1].resolve({[water]:[row],[cost]:[row]});
+  await new Promise(resolve=>setImmediate(resolve));
+  requests[0].resolve({[cost]:[row]});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(c.rows.get("2026-06-14").L,40);
+  assert.equal(c.rows.get("2026-06-14")["€"],undefined);
+});
+
+test("finance and refresh require a matching device and reject other platforms",()=>{
+  const h=home(),ids=addMeter(h,"a","100","90");
+  const button="button.veolia_compteur_100_refresh_readings";
+  h.states[button]={state:"unknown",attributes:{}};
+  for (const info of [{},{device_id:"b"},{device_id:"a",platform:"other"}]) {
+    h.entities[button]=info;
+    h.entities[ids.invoice_amount]=info;
+    const c=card(h,"100");
+    assert.equal(c.ids.refresh,undefined);
+    assert.equal(c.ids.invoice_amount,undefined);
+  }
+  const owner={device_id:"a",platform:"veolia_compteur"};
+  h.entities[button]=owner;
+  h.entities[ids.invoice_amount]=owner;
+  const c=card(h,"100");
+  assert.equal(c.ids.refresh,button);
+  assert.equal(c.ids.invoice_amount,ids.invoice_amount);
+  h.entities={};
+  c.hass=h;
+  assert.ok(c.ids.daily);
+  assert.equal(c.ids.refresh,undefined);
+  assert.equal(c.ids.invoice_amount,undefined);
+});
