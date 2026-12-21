@@ -33,7 +33,8 @@ const labels = {
     noData:"Échéancier indisponible", billed:"Dernier volume facturé", invoiced:"Factures TTC",
     billedYear:"Volume facturé", comparison:"Relevés − volume facturé", averagePrice:"Prix moyen TTC",
     difference:"Facture − estimation", annualBills:"Comparaison annuelle",
-    records:"Documents disponibles uniquement. Les périodes peuvent différer.",
+    records:"Totaux des documents disponibles. Les variations portent sur les périodes comparables.",
+    sameCycles:"À périodes comparables", noComparison:"Périodes non comparables ou non renseignées",
     debit:"Mensualisation", active:"Active", end:"Fin du plan", lastPaid:"Dernier paiement confirmé",
     usual:"Mensualité habituelle", noNext:"Aucun prélèvement prévu", tomorrow:"Demain",
     remaining:n=>`Dans ${n} jours`, paidOf:(a,b)=>`${a} payés sur ${b}`,
@@ -98,7 +99,8 @@ const labels = {
     noData:"Payment schedule unavailable", billed:"Last billed volume", invoiced:"Invoices incl. tax",
     billedYear:"Billed volume", comparison:"Readings − billed volume", averagePrice:"Average price incl. tax",
     difference:"Invoice − estimate", annualBills:"Annual comparison",
-    records:"Available records only. Periods may differ.",
+    records:"Totals use available records. Changes use comparable periods.",
+    sameCycles:"Comparable periods", noComparison:"Missing or non-comparable periods",
     debit:"Payment plan", active:"Active", end:"Plan ends", lastPaid:"Last confirmed payment",
     usual:"Usual instalment", noNext:"No upcoming payment", tomorrow:"Tomorrow",
     remaining:n=>`In ${n} days`, paidOf:(a,b)=>`${a} paid out of ${b}`,
@@ -236,15 +238,29 @@ function belongsToMeter(entity,key,id) {
   return true;
 }
 
-function meters(h,cache={}) {
-  // States can appear or disappear without an entity registry update.
-  const names = Object.keys(h.states).filter(id=>id.includes("veolia_compteur_"));
-  const signature = names.join("|");
-  if (cache.groups && cache.signature===signature && cache.registry===h.entities && cache.devices===h.devices) {
-    return cache.groups;
+function activeMeters(states,cache) {
+  // A registered meter can disappear or return without a registry update.
+  const active=ids=>!!(states[ids.daily] || states[ids.index]);
+  if (cache.groups) {
+    let unchanged=true;
+    for (const [sub,ids] of cache.all) {
+      if (active(ids)!==cache.groups.has(sub)) { unchanged=false; break; }
+    }
+    if (unchanged) return cache.groups;
   }
-  // Use registered names as evidence even before all states arrive at startup.
-  const registered = Object.keys(h.entities || {});
+  cache.groups=new Map([...cache.all].filter(([,ids])=>active(ids)));
+  return cache.groups;
+}
+
+function meters(h,cache={}) {
+  const sameRegistry=cache.all && cache.registry===h.entities;
+  if (sameRegistry && cache.indexed) return activeMeters(h.states,cache);
+
+  // Fall back to name discovery when the registry is absent or still loading.
+  const names=Object.keys(h.states).filter(id=>id.includes("veolia_compteur_"));
+  const signature=names.join("|");
+  if (sameRegistry && cache.signature===signature) return activeMeters(h.states,cache);
+  const registered=Object.keys(h.entities || {});
   const candidates = new Map(), parsedKeys = new Map();
   for (const id of new Set([...names,...registered.filter(id=>id.includes("veolia_compteur_"))])) {
     const tail = id.split("veolia_compteur_").pop();
@@ -294,12 +310,9 @@ function meters(h,cache={}) {
       ids[key]=id;
     }
   }
-  // Registry-only devices must not appear in the card or its selector.
-  for (const [sub,ids] of groups) {
-    if (!h.states[ids.daily] && !h.states[ids.index]) groups.delete(sub);
-  }
-  Object.assign(cache,{signature,registry:h.entities,devices:h.devices,groups});
-  return groups;
+  const indexed=groups.size>0 && names.every(id=>h.entities?.[id]);
+  Object.assign(cache,{signature,registry:h.entities,indexed,all:groups,groups:null});
+  return activeMeters(h.states,cache);
 }
 
 function droplet(ratio) {
@@ -397,7 +410,8 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 .finance .help small,.finance .note{display:block;line-height:1.45;margin-top:6px;font-size:11.5px}
 .finance .comparison{display:grid;grid-template-columns:auto minmax(24px,1fr) minmax(30%,auto);column-gap:10px;margin-top:12px;font-size:12px}
 .finance .comparison .row{grid-column:1/-1;margin-bottom:4px}
-.finance .change{color:var(--sky);font-weight:650}
+.finance .comparison .basis{margin-top:5px;font-size:11.5px;color:var(--muted);flex-wrap:wrap;gap:4px}
+.finance .change{color:var(--sky);font-weight:650;white-space:nowrap}
 .finance .bar{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;min-height:28px;font-size:12px;text-align:right}
 .finance .bar span{color:var(--muted)}
 .finance .bar .track{margin:0;height:8px}
@@ -942,15 +956,28 @@ class VeoliaCard extends HTMLElement {
     const [current,previous]=values;
     // Negative invoice totals are credits. Do not draw them as spending.
     const max=Math.max(0,...values);
-    const delta=current!=null && current>=0 && previous>0?(current-previous)/previous*100:null;
-    const change=delta==null?"":`<span class="change">${delta>0?"↗ +":delta<0?"↘ ":""}${fmt(delta,lang,1)} %</span>`;
+    const meta=this.attrs(names[0]);
+    const reference=meta.reference_total;
+    const valid=meta.reference_year===year-1 && Number.isInteger(meta.periods) && meta.periods>0 &&
+      (meta.reliability==="confirmed" || meta.reliability==="estimated") &&
+      Number.isFinite(reference) && reference>0 && previous>=reference && current!=null && current>=0;
+    const delta=valid?(current/reference-1)*100:null;
+    const format=v=>key==="billed"?billedVolume(v,lang):amount(v,"€",lang);
+    let comparison=current!=null && previous!=null?`<small class="row basis">${t.noComparison}</small>`:"";
+    if (Number.isFinite(delta)) {
+      const rounded=Math.round(delta*10)/10 || 0;
+      const change=`${rounded>0?"↗ +":rounded<0?"↘ ":""}${fmt(rounded,lang,1)} %`;
+      const quality=meta.reliability==="estimated"?" · "+t.reliability.estimated:"";
+      comparison=`<div class="row basis"><span>${t.sameCycles}${quality}<br>${year-1} · ${format(reference)}</span>
+        <span class="change">${change}</span></div>`;
+    }
     const bars=values.map((v,i)=>{
-      const value=key==="billed"?billedVolume(v,lang):amount(v,"€",lang);
+      const value=format(v);
       const fill=v>0?`<i style="width:${100*v/max}%"></i>`:"";
       return `<button class="bar" data-more="${names[i]}" aria-label="${label} · ${year-i} : ${value}">
         <span>${year-i}</span><span class="track">${fill}</span><b>${value}</b></button>`;
     }).join("");
-    return `<div class="comparison"><div class="row"><b>${label}</b>${change}</div>${bars}</div>`;
+    return `<div class="comparison"><div class="row"><b>${label}</b></div>${bars}${comparison}</div>`;
   }
   priceStatus(key,label) {
     const {t}=this, state=this.state(key);
@@ -986,7 +1013,9 @@ class VeoliaCard extends HTMLElement {
       if (this.ids[key]) rows.push(this.priceMetric(key,`${y}`,unitPrice(this.num(key),lang)));
     }
     if (this.ids.billed_price_change) {
-      const raw=this.num("billed_price_change"), change=raw==null?null:(Math.round(raw*100)/100 || 0);
+      // Older versions could calculate a price change from unmatched calendar totals.
+      const raw=this.attr("billed_price_change","reliability")==="global_estimate"?null:this.num("billed_price_change");
+      const change=raw==null?null:(Math.round(raw*100)/100 || 0);
       const text=change==null?"—":change===0?`${fmt(0,lang,2)} %`:`${change>0?"↗ +":"↘ "}${fmt(change,lang,2)} %`;
       rows.push(this.priceMetric("billed_price_change",t.priceEvolution,text));
     }

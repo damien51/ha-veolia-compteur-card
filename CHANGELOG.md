@@ -2,6 +2,9 @@
 
 ## En développement
 
+- La carte et l’éditeur réutilisent les compteurs repérés tant que le registre reste stable. Les entités dont l’état apparaît ou disparaît sont prises en compte.
+- Les évolutions affichent la référence de l’année précédente sur les périodes comparables. Sans données de comparaison ou en cas de périodes incompatibles, les totaux restent visibles sans pourcentage.
+
 - Conversion des volumes selon l’unité de chaque capteur d’eau dans Home Assistant.
 - Masquage des anciens cumuls lors du changement de mois et indication des mois manquants dans la vue annuelle.
 

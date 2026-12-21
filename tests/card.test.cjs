@@ -207,15 +207,25 @@ test("empty, missing, invalid and unavailable schedules are distinct from a sett
 });
 
 test("annual totals are compared separately; missing records, credits and zero baselines have no percent",()=>{
-  const c=finances({invoiced_year:120,invoiced_previous_year:100,billed_year:8,billed_previous_year:10});
+  clock.instant="2026-07-04T10:00:00Z";
+  const attrs={
+    invoiced_year:{reliability:"confirmed",reference_year:2025,reference_total:100,periods:1},
+    billed_year:{reliability:"estimated",reference_year:2025,reference_total:10,periods:1},
+  };
+  const c=finances({invoiced_year:120,invoiced_previous_year:250,billed_year:8,billed_previous_year:30},
+    undefined,"fr",attrs);
+  assert.match(c.root.innerHTML,/250,00 €/);
+  assert.match(c.root.innerHTML,/À périodes comparables<br>2025 · 100,00 €/);
+  assert.match(c.root.innerHTML,/À périodes comparables · Estimé<br>2025 · 10 m³/);
   assert.match(c.root.innerHTML,/↗ \+20,0 %/);
   assert.match(c.root.innerHTML,/↘ -20,0 %/);
   assert.match(c.root.innerHTML,/Pourquoi ces tirets/);
   for(const [now,before] of [[0,0],[10,0],[-15,100],[10,-5],["unknown",80],[12,"unavailable"]]){
-    const html=finances({invoiced_year:now,invoiced_previous_year:before}).root.innerHTML;
+    const html=finances({invoiced_year:now,invoiced_previous_year:before},undefined,"fr",attrs).root.innerHTML;
     assert.doesNotMatch(html,/class="change"|NaN|Infinity|width:-/);
   }
-  const zero=finances({invoiced_year:0,invoiced_previous_year:10,invoice_delta:0,invoice_price:3,billed_volume_delta:0});
+  const zero=finances({invoiced_year:0,invoiced_previous_year:100,invoice_delta:0,invoice_price:3,billed_volume_delta:0},
+    undefined,"fr",attrs);
   assert.match(zero.root.innerHTML,/↘ -100,0 %/);
   assert.doesNotMatch(zero.root.innerHTML,/Pourquoi ces tirets/);
 });
@@ -573,4 +583,51 @@ test("missing months are named in the annual view in both languages",()=>{
     assert.match(c.root.innerHTML,lang==="fr"?/Cumuls Veolia manquants · févr/:/Missing Veolia totals · Feb/);
     assert.equal(c.num("monthly"),0.4);
   }
+});
+
+test("unmatched, older, malformed or stale yearly references cannot produce misleading percentages",()=>{
+  clock.instant="2026-07-05T10:00:00Z";
+  const meta={reference_year:2025,reference_total:100,reliability:"confirmed",periods:1};
+  for (const attrs of [{},{reference_year:2025},{...meta,reference_year:2024},
+    {...meta,reference_total:0},{...meta,reference_total:Infinity},{...meta,reference_total:"<img>"},
+    {...meta,reliability:"unavailable"},{...meta,periods:0}]) {
+    const html=finances({invoiced_year:120,invoiced_previous_year:250,billed_price_change:150},undefined,"en",{
+      invoiced_year:attrs,billed_price_change:{reliability:"global_estimate"},
+    }).root.innerHTML;
+    assert.doesNotMatch(html,/class="change"|<img>|150\.00 %/);
+    assert.match(html,/Missing or non-comparable periods/);
+    assert.match(html,/250\.00 €/);
+  }
+});
+
+test("registered meters skip full state scans and rebuild after a registry replacement",()=>{
+  const h=home();
+  const ids=addMeter(h,"a","100","12");
+  let scans=0;
+  const states=()=>new Proxy({...h.states},{ownKeys(t){scans++;return Reflect.ownKeys(t)}});
+  const c=card({...h,states:states()});
+  const before=scans;
+  for(let i=0;i<100;i++) c.hass={...h,states:states()};
+  assert.equal(scans,before);
+  h.states[ids.invoice_amount]={state:"24",attributes:{}};
+  c.hass={...h,states:states()};
+  assert.match(c.root.innerHTML,/24,00 €/);
+  assert.equal(scans,before);
+  h.entities={...h.entities};
+  addMeter(h,"b","200","30");
+  c.hass={...h,states:states()};
+  assert.equal(c.groups.size,2);
+  assert.equal(c.ids,undefined);
+});
+
+test("without a registry new state-only meters are discovered without publishing invoices",()=>{
+  const h=home();
+  addMeter(h,"a","100","12");
+  const c=card({...h,entities:undefined});
+  assert.ok(c.ids.daily);
+  assert.equal(c.ids.invoice_amount,undefined);
+  addMeter(h,"b","200","18");
+  c.hass={...h,entities:undefined};
+  assert.equal(c.groups.size,2);
+  assert.equal(c.ids,undefined);
 });
