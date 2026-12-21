@@ -11,7 +11,7 @@ const clock = class extends Date {
 };
 clock.instant = "2026-06-15T12:00:00Z";
 runInNewContext(readFileSync(join(__dirname,"../dist/ha-veolia-compteur-card.js"),"utf8"), {
-  HTMLElement: class {}, window:{}, Date:clock,
+  HTMLElement: class {}, window:{}, Date:clock, setTimeout:()=>1, clearTimeout:()=>{},
   customElements:{get:name=>elements.get(name), define:(name,cls)=>elements.set(name,cls)},
   document:{createElement:()=>({addEventListener(){}})},
 });
@@ -630,4 +630,104 @@ test("without a registry new state-only meters are discovered without publishing
   c.hass={...h,entities:undefined};
   assert.equal(c.groups.size,2);
   assert.equal(c.ids,undefined);
+});
+
+function refreshCard(attrs={}) {
+  clock.instant="2026-06-15T12:00:00Z";
+  const c=finances({last_sync:"2026-06-15T11:58:00Z",next_sync:"2026-06-16T08:30:00Z",
+    history_gaps:2},undefined,"fr",{last_sync:attrs,history_gaps:{dates:["2026-05-01","2026-06-09","<img>"]}});
+  const id="button.veolia_compteur_100_refresh_readings";
+  c.h.entities={...c.h.entities,[id]:{device_id:"a",translation_key:"refresh",platform:"veolia_compteur"}};
+  c.h.states[id]={state:"unknown",attributes:{}};
+  c.setConfig({...c.cfg,period:"day"});
+  return c;
+}
+
+test("sync metadata uses HA local time, dates are filtered and cooldown avoids network calls",async()=>{
+  const c=refreshCard({sync_status:"ok",manual_available_at:"2026-06-15T12:03:00Z"});
+  let calls=0;
+  c.h.callService=async()=>{calls++};
+  assert.match(c.root.innerHTML,/Prochaine synchronisation prévue.*10:30/);
+  assert.match(c.root.innerHTML,/Dernière synchronisation réussie.*13:58/);
+  assert.match(c.root.innerHTML,/1 mai · 9 juin/);
+  assert.match(c.root.innerHTML,/data-more="history_gaps".*2 jours sans relevé/);
+  assert.doesNotMatch(c.root.innerHTML,/Historique et total Veolia différents/);
+  assert.doesNotMatch(c.root.innerHTML,/<img>/);
+  await c.refresh();
+  assert.equal(calls,0);
+  assert.match(c.message,/Nouvel essai possible.*14:03:00/);
+  clock.instant="2026-06-15T12:04:00Z";
+  await c.refresh();
+  assert.equal(calls,1);
+  assert.equal(c.message,"Demande envoyée");
+  c.h.callService=async()=>{c.h.states[c.ids.last_sync].state="2026-06-15T12:04:00Z"};
+  await c.refresh();
+  assert.equal(c.message,"Synchronisation réussie");
+});
+
+test("reconnect, service errors and waiting never show raw error payloads",async()=>{
+  const c=refreshCard({sync_status:"reauth"});
+  let called=false;
+  c.h.callService=async()=>{called=true};
+  await c.refresh();
+  assert.equal(called,false);
+  assert.match(c.root.innerHTML,/Reconnectez Veolia/);
+  const x=refreshCard();
+  for (const [error,text] of [
+    [{translation_key:"refresh_wait",translation_placeholders:{seconds:"31"}},/Réessayez dans 31 s/],
+    [{translation_key:"refresh_busy"},/en cours/],
+    [{code:"unauthorized"},/accès/],
+    [{translation_key:"refresh_wait",translation_placeholders:{seconds:"<img>"}},/Échec/],
+  ]) {
+    x.h.callService=async()=>{throw {translation_domain:"veolia_compteur",message:"private",...error}};
+    await x.refresh();
+    assert.match(x.root.innerHTML,text);
+    assert.doesNotMatch(x.root.innerHTML,/private|<img>/);
+  }
+  assert.match(refreshCard({sync_status:"failed"}).root.innerHTML,/Échec de la synchronisation/);
+});
+
+test("a pending refresh cannot overwrite the next meter's feedback",async()=>{
+  const c=refreshCard();
+  let resolve;
+  c.h.callService=()=>new Promise(done=>{resolve=done});
+  const pending=c.refresh();
+  c.setConfig({...c.cfg,meter:"200"});
+  resolve();
+  await pending;
+  assert.equal(c.message,"");
+  assert.equal(c.busy,false);
+});
+
+test("chart distinguishes missing volume, actual zero, partial cost and dates after the reading",()=>{
+  const c=refreshCard();
+  c.latest="2026-06-10";
+  c.rows=new Map([["2026-06-08",{L:0,"€":0}],["2026-06-09",{"€":0.1}],["2026-06-10",{L:150,"€":0.6}]]);
+  c.tab=1;
+  const box={querySelector:()=>({addEventListener(){}})};
+  c.root.querySelector=()=>box;
+  c.chosen="L";
+  c.renderChart();
+  assert.match(box.innerHTML,/class="zero"/);
+  assert.match(box.innerHTML,/Sans relevé · 1/);
+  assert.match(box.innerHTML,/class="future"/);
+  c.chosen="€";
+  c.renderChart();
+  assert.match(box.innerHTML,/Part fixe seule/);
+  assert.match(box.innerHTML,/Données partielles · 1/);
+  c.rows.get("2026-06-08")["€"]=null;
+  c.renderChart();
+  assert.match(box.innerHTML,/Coût indisponible · 1/);
+  assert.doesNotMatch(box.innerHTML,/Sans relevé · 1/);
+  c.tab=3;
+  c.renderChart();
+  assert.match(box.innerHTML,/class="incomplete"/);
+  c.tab=2;
+  c.today="2026-07-01";
+  c.renderChart();
+  assert.match(box.innerHTML,/En attente du premier relevé/);
+  assert.doesNotMatch(box.innerHTML,/data-action="retry"/);
+  c.historyError=true;
+  c.renderChart();
+  assert.match(box.innerHTML,/Impossible de lire.*data-action="retry"/);
 });

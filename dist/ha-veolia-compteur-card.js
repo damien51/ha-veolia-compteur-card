@@ -9,8 +9,15 @@ const labels = {
     water:"Eau", day:"Jour", week:"Semaine", month:"Mois", year:"Année",
     compare:["vs veille","vs semaine préc.","vs mois préc.","mois comparables"],
     charts:["7 derniers jours","Semaine du relevé","Jours du mois","Mois de l’année"],
-    read:"Relevé", sync:"Synchronisation", refresh:"Actualiser les relevés",
-    waiting:"Actualisation…", sent:"Demande envoyée", failed:"Échec de l’actualisation",
+    read:"Relevé", refresh:"Actualiser les relevés",
+    waiting:"Actualisation…", sent:"Demande envoyée", failed:"Échec de la synchronisation. Vérifiez la connexion à Veolia.",
+    nextSync:"Prochaine synchronisation prévue", lastSync:"Dernière synchronisation réussie",
+    synced:"Synchronisation réussie", reauth:"Reconnectez Veolia dans les paramètres de Home Assistant.",
+    busy:"Synchronisation en cours", wait:n=>`Réessayez dans ${n} s`, retryAt:"Nouvel essai possible",
+    denied:"Vous n’avez pas accès à cette action.", gaps:"Jours sans relevé cette année",
+    gapLabel:n=>n===1?"1 jour sans relevé":`${n} jours sans relevé`, missingCost:"Coût indisponible", partialBars:"Données partielles", fixedOnly:"Part fixe seule",
+    noPrice:"Coût indisponible. Vérifiez le tarif du compteur.",
+    waitingReading:"En attente du premier relevé de la période", recorderError:"Impossible de lire l’historique Home Assistant.",
     threshold:"du seuil journalier", prior:"de la semaine passée", projected:"de la prévision",
     forecast:"Prévision", current:"Ce mois", annual:"Cette année", delta:"Écart",
     high:"Surconsommation", leak:"Fuite suspectée", away:"Vacances", overdue:"Relevé en retard",
@@ -18,7 +25,7 @@ const labels = {
     normal:"Normal", alert:"Alerte", more:"Détails du compteur", index:"Index", rate:"Tarif",
     history:"Historique", noHistory:"Historique indisponible", loading:"Chargement…",
     pendingTotal:"En attente du cumul Veolia", missingTotals:"Cumuls Veolia manquants",
-    missing:"Sans relevé", partial:"partiel", mismatch:"Historique et total Veolia différents",
+    missing:"Sans relevé", partial:"partiel", mismatch:"Données Veolia à vérifier",
     metrics:["Moyenne · 7 j","Moyenne · 30 j","Moyenne · 90 j","Lun. – ven.","Week-end",
       "Pic journalier","Minimum journalier","Mois maximal","Mois minimal","Année précédente"],
     choose:"Choisissez un compteur dans l’éditeur de la carte.", none:"Aucun compteur Veolia détecté.",
@@ -75,8 +82,15 @@ const labels = {
     water:"Water", day:"Day", week:"Week", month:"Month", year:"Year",
     compare:["vs prior day","vs prior week","vs prior month","matched months"],
     charts:["Last 7 days","Reading week","Days of the month","Months of the year"],
-    read:"Reading", sync:"Last sync", refresh:"Refresh readings",
-    waiting:"Refreshing…", sent:"Request sent", failed:"Refresh failed",
+    read:"Reading", refresh:"Refresh readings",
+    waiting:"Refreshing…", sent:"Request sent", failed:"Sync failed. Check the connection to Veolia.",
+    nextSync:"Next scheduled sync", lastSync:"Last successful sync",
+    synced:"Sync successful", reauth:"Reconnect Veolia in Home Assistant settings.",
+    busy:"Sync in progress", wait:n=>`Try again in ${n} s`, retryAt:"Retry available",
+    denied:"You do not have permission for this action.", gaps:"Days without readings this year",
+    gapLabel:n=>n===1?"1 day without a reading":`${n} days without readings`, missingCost:"Cost unavailable", partialBars:"Partial data", fixedOnly:"Fixed charge only",
+    noPrice:"Cost unavailable. Check the meter tariff.",
+    waitingReading:"Waiting for the first reading of the period", recorderError:"Could not load Home Assistant history.",
     threshold:"of daily limit", prior:"of last week", projected:"of forecast",
     forecast:"Forecast", current:"This month", annual:"This year", delta:"Difference",
     high:"High usage", leak:"Suspected leak", away:"Vacation", overdue:"Reading overdue",
@@ -84,7 +98,7 @@ const labels = {
     normal:"Normal", alert:"Alert", more:"Meter details", index:"Index", rate:"Price",
     history:"History", noHistory:"History unavailable", loading:"Loading…",
     pendingTotal:"Waiting for the Veolia total", missingTotals:"Missing Veolia totals",
-    missing:"No reading", partial:"partial", mismatch:"History differs from the Veolia total",
+    missing:"No reading", partial:"partial", mismatch:"Check Veolia data",
     metrics:["7-day average","30-day average","90-day average","Mon – Fri","Weekend",
       "Daily peak","Daily low","Peak month","Lowest month","Previous year"],
     choose:"Select a meter in the card editor.", none:"No Veolia meter detected.",
@@ -201,6 +215,8 @@ const suffixes = {
   reading_overdue:"retard_excessif reading_overdue", index:"index_du_compteur meter_index",
   water_price:"prix_de_leau water_price", refresh:"actualiser_les_releves refresh_readings",
   last_sync:"derniere_synchronisation_reussie last_successful_synchronization",
+  next_sync:"prochaine_synchronisation_prevue next_scheduled_synchronization",
+  history_gaps:"journees_manquantes_dans_lhistorique journees_manquantes_dans_l_historique days_missing_from_history",
   max_day:"maximum_journalier_de_lannee highest_daily_consumption_this_year",
   min_day:"minimum_journalier_de_lannee lowest_daily_consumption_this_year",
   max_month:"maximum_mensuel_de_lannee highest_monthly_consumption_this_year",
@@ -486,12 +502,19 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 .light .col i{background:linear-gradient(0deg,#449ff266,#128acc)}
 .col.hot i,.col:hover i,.col:focus-visible i,.col.picked i{background:linear-gradient(0deg,#00a9cd, #66ffe2);box-shadow:0 0 17px #25eacf25}
 .col.hot span,.col.picked span{color:var(--accent);font-weight:700}
-.col i.na{height:3px;background:var(--line);box-shadow:none}
+.col i.na{height:10px;border:1px dashed var(--warn);background:transparent;box-shadow:none}
+.col i.incomplete{background:repeating-linear-gradient(135deg,var(--warn) 0 2px,transparent 2px 5px);box-shadow:none}
+.chartNote .gapKey{display:inline-block;color:var(--warn);margin-inline:5px}
+.syncNotice{font-size:12px;line-height:1.45;padding:8px 11px;border-radius:12px;margin:10px 0 0}
+.syncInfo{padding:10px 0 0}
+.syncInfo button{display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%;padding:5px 0;text-align:left;font-size:12px;color:var(--muted)}
+.syncInfo b{color:var(--fg);text-align:right}
+.syncInfo small{display:block;line-height:1.5}
 .col i.zero{height:3px;background:var(--sky)}
 .col i.future{height:3px;background:transparent;box-shadow:none}
 .plot.dense i{width:66%}.dense span{font-size:10px}
 .trend{position:absolute;inset:0 0 23px;width:100%;height:calc(100% - 23px);pointer-events:none;z-index:2;overflow:visible}
-.tip{pointer-events:none;position:absolute;top:-9px;z-index:3;transform:translateX(-50%);white-space:nowrap;background:var(--fg);color:var(--bg);font-size:12px;font-weight:650;border-radius:9px;padding:6px 9px;box-shadow:0 4px 12px #0002}
+.tip{pointer-events:none;position:absolute;top:-9px;z-index:3;transform:translateX(-50%);width:max-content;max-width:100%;text-align:center;background:var(--fg);color:var(--bg);font-size:12px;font-weight:650;border-radius:9px;padding:6px 9px;box-shadow:0 4px 12px #0002}
 .chartNote{margin-top:6px;text-align:center;color:var(--muted);font-size:11px}
 .empty{color:var(--muted);padding:27px 0;text-align:center}.empty button{display:block;color:var(--accent);margin:10px auto 0}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0 10px}
@@ -516,7 +539,6 @@ details[open]>summary .icon{transform:rotate(180deg)}
 .metric{width:100%;font-size:13px;border-bottom:1px solid var(--line);padding:10px 0;text-align:left}
 .metric small{display:block;margin-top:1px}
 .metric b{text-align:right}
-.sync{font-size:12px;color:var(--muted);margin:10px 0 2px}
 .compact .hero{min-height:130px;padding:10px 0}.compact .drop{max-width:80px}
 .compact .chart,.compact .summary,.compact .foot{display:none}
 .compact .status{margin-top:2px}
@@ -632,6 +654,8 @@ class VeoliaCard extends HTMLElement {
   disconnectedCallback() {
     clearTimeout(this.timer);
     this.message="";
+    this.busy=false;
+    this.refreshToken=null;
     this.snapshot=null;
   }
   set hass(value) {
@@ -649,7 +673,13 @@ class VeoliaCard extends HTMLElement {
     const dark=this.cfg.theme==="dark" || (this.cfg.theme!=="light" && (h.themes?.darkMode ?? matchMedia("(prefers-color-scheme:dark)").matches));
     this.groups=meters(h,this.meterCache ||= {});
     this.sub=String(this.cfg.meter || (this.groups.size===1?[...this.groups.keys()][0]:""));
-    this.ids=this.groups.get(this.sub);
+    const ids=this.groups.get(this.sub);
+    if (this.ids?.refresh!==ids?.refresh) {
+      this.busy=false;
+      this.refreshToken=null;
+      this.message="";
+    }
+    this.ids=ids;
     const snapshot=[this.lang,dark,this.zone,this.today,this.sub,this.ids,this.groups.size,...Object.values(this.ids||{}).map(id=>h.states[id])];
     if (this.snapshot && snapshot.length===this.snapshot.length && snapshot.every((v,i)=>v===this.snapshot[i])) return;
     this.snapshot=snapshot;
@@ -731,6 +761,9 @@ class VeoliaCard extends HTMLElement {
   }
   series() {
     const d=this.latest, lang=this.lang, u=this.chosen;
+    const gaps=this.ids?this.attr("history_gaps","dates"):null;
+    const missing=new Set(Array.isArray(gaps)?gaps.filter(validDay):[]);
+    const incomplete=day=>u==="€" && this.rows.get(day)?.L==null;
     const read=day=>{
       const v=this.rows.get(day)?.[u==="€"?"€":"L"];
       return v==null?null:u==="m³"?v/1000:v;
@@ -739,13 +772,13 @@ class VeoliaCard extends HTMLElement {
       const year=this.today.slice(0,4);
       return Array.from({length:12},(_,i)=>{
         const start=`${year}-${pad(i+1)}-01`;
-        let total=0,days=0,expected=0;
+        let total=0,days=0,expected=0,partial=false;
         for (let date=start;date<=d && date.slice(0,7)===start.slice(0,7);date=shift(date,1)) {
           expected++;
           const v=read(date);
-          if (v!=null) {total+=v;days++;}
+          if (v!=null) {total+=v;days++;partial ||= incomplete(date);}
         }
-        return {value:days?total:null,partial:days<expected,future:start>d,
+        return {value:days?total:null,partial:partial || days<expected,future:start>d,
           label:when(start,lang,{month:"narrow"}),name:when(start,lang,{month:"long"})};
       });
     }
@@ -756,7 +789,10 @@ class VeoliaCard extends HTMLElement {
       const date=shift(start,i);
       const label=this.tab===1?when(date,lang,{weekday:"short"}).replace(".",""):
         this.tab!==2 || i===0 || (i+1)%5===0 ? String(+date.slice(-2)):"";
-      return {value:read(date),previous:this.tab===1?read(shift(date,-7)):null,
+      const value=read(date);
+      const partial=value!=null && incomplete(date);
+      return {value,previous:this.tab===1?read(shift(date,-7)):null,
+        partial,fixedOnly:partial && missing.has(date),
         label,name:when(date,lang,{day:"numeric",month:"short"}),future:date>d};
     });
   }
@@ -764,15 +800,23 @@ class VeoliaCard extends HTMLElement {
     const box=this.root.querySelector(".graph");
     if (!box) return;
     const t=this.t;
-    if (!this.latest || this.historyError || !this.rows) {
-      box.innerHTML=this.historyError || !this.latest?`<div class="empty">${t.noHistory}${this.historyError?`<button data-action="retry">${t.retry}</button>`:""}</div>`:`<div class="empty">${t.loading}</div>`;
-      return;
-    }
+    const empty=(text,retry=false)=>{
+      box.innerHTML=`<div class="empty" role="status">${text}${retry?`<button data-action="retry">${t.retry}</button>`:""}</div>`;
+    };
+    if (!this.latest) return empty(t.noHistory);
+    if (this.historyError) return empty(t.recorderError,true);
+    if (!this.rows) return empty(t.loading);
     const data=this.series();
+    if (data.every(p=>p.future)) return empty(t.waitingReading);
     if (!data.some(p=>p.value!=null)) {
-      box.innerHTML=`<div class="empty">${t.noHistory}<button data-action="retry">${t.retry}</button></div>`;
-      return;
+      if (this.chosen==="€" && this.state("water_price")==="unknown") return empty(t.noPrice);
+      return empty(t.noHistory,true);
     }
+    const missing=data.filter(p=>!p.future && p.value==null).length;
+    const partial=data.filter(p=>p.value!=null && p.partial).length;
+    const missingLabel=this.chosen==="€"?t.missingCost:t.missing;
+    const legend=[missing?`${missingLabel} · ${missing}`:"",partial?`${t.partialBars} · ${partial}`:""]
+      .filter(Boolean).map(text=>`<span class="gapKey">${text}</span>`).join("");
     const peak=Math.max(0.001,...data.flatMap(p=>[p.value||0,p.previous||0]));
     const last=data.findLastIndex(p=>p.value!=null);
     const compare=this.tab===1 && data.some(p=>p.previous!=null);
@@ -782,14 +826,17 @@ class VeoliaCard extends HTMLElement {
     }).join(" "):"";
     box.innerHTML=`<div class="plot ${data.length>12?"dense":""}" aria-label="${t.stats}">
       <div class="grid"></div>${data.map((p,i)=>{
-        const text=`${p.name} · ${p.value==null?"—":amount(p.value,this.chosen,this.lang)}${p.partial?" · "+t.partial:""}`;
-        const kind=p.future?"future":p.value==null?"na":p.value===0?"zero":"";
+        const note=p.fixedOnly?t.fixedOnly:p.partial?t.partial:"";
+        const value=p.future?"—":p.value==null?missingLabel:amount(p.value,this.chosen,this.lang);
+        const text=`${p.name} · ${value}${note && p.value!=null?" · "+note:""}`;
+        const kind=p.future?"future":p.value==null?"na":p.partial?"incomplete":p.value===0?"zero":"";
         return `<button class="col ${i===last?"hot":""}" data-point="${i}" aria-label="${escape(text)}" ${p.future?"disabled":""}>
-          <i class="${kind}" ${kind?"":`style="height:${Math.max(3,78*p.value/peak)}px"`}></i><span>${p.label}</span></button>`;
+          <i class="${kind}" ${kind && kind!=="incomplete"?"":`style="height:${Math.max(p.partial?9:3,78*p.value/peak)}px"`}></i><span>${p.label}</span></button>`;
       }).join("")}
       ${curve?`<svg class="trend" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="none" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" opacity=".8" d="${curve}"/></svg>`:""}
       <div class="tip" hidden></div></div>
-      <div class="chartNote">${compare?"┄ "+t.previous:this.tab>1?t.stats+" · Home Assistant":t.help}</div>`;
+      <div class="chartNote">${compare?"┄ "+t.previous:legend?"":this.tab>1?t.stats+" · Home Assistant":t.help}
+        ${legend}</div>`;
     const plot=box.querySelector(".plot");
     plot.addEventListener("pointerleave",e=>{ if (e.pointerType==="mouse") this.clearTip(); });
     plot.addEventListener("focusout",()=>this.clearTip());
@@ -839,21 +886,67 @@ class VeoliaCard extends HTMLElement {
     this.render();
     if (event.detail===0) this.root.querySelector(period!=null?`[data-period="${period}"]`:`[data-unit="${unit}"]`)?.focus();
   }
+  syncTime(value,exact=false) {
+    const time=Date.parse(value);
+    if (!Number.isFinite(time)) return null;
+    return new Date(time).toLocaleString(this.lang,{timeZone:this.zone,month:"short",day:"numeric",
+      hour:"2-digit",minute:"2-digit",second:exact?"2-digit":undefined});
+  }
+  retryNotice() {
+    const after=this.attr("last_sync","manual_available_at");
+    return Date.parse(after)>Date.now()?`${this.t.retryAt} · ${this.syncTime(after,true)}`:"";
+  }
+  syncProblem() {
+    const status=this.attr("last_sync","sync_status");
+    if (status==="reauth") return this.t.reauth;
+    if (status==="failed") return [this.t.failed,this.retryNotice()].filter(Boolean).join(" ");
+    return "";
+  }
+  refreshError(error) {
+    const t=this.t;
+    if (error?.code==="unauthorized") return t.denied;
+    if (error?.translation_domain==="veolia_compteur") {
+      switch (error.translation_key) {
+        case "refresh_reauth": return t.reauth;
+        case "refresh_busy": return t.busy;
+        case "refresh_wait": {
+          const seconds=Number(error.translation_placeholders?.seconds);
+          if (Number.isSafeInteger(seconds) && seconds>0) return t.wait(seconds);
+        }
+      }
+    }
+    return this.syncProblem() || t.failed;
+  }
   async refresh() {
-    if (this.busy || !this.ids.refresh) return;
+    if (this.busy || !this.ids?.refresh) return;
     const id=this.ids.refresh;
+    const token=this.refreshToken={};
     clearTimeout(this.timer);
-    this.busy=true;
-    this.message=this.t.waiting;
+    this.message=this.attr("last_sync","sync_status")==="reauth"
+      ?this.t.reauth:this.retryNotice();
+    this.messageKind="warn";
+    if (!this.message) {
+      const before=this.state("last_sync");
+      this.busy=true;
+      this.render();
+      try {
+        await this.h.callService("button","press",{entity_id:id});
+        if (this.refreshToken!==token) return;
+        const success=Date.parse(this.state("last_sync"))>Date.parse(before);
+        this.message=success?this.t.synced:this.t.sent;
+        this.messageKind="good";
+      } catch (error) {
+        if (this.refreshToken!==token) return;
+        this.message=this.refreshError(error);
+      }
+      this.busy=false;
+    }
     this.render();
-    try {
-      await this.h.callService("button","press",{entity_id:id});
-      this.message=this.t.sent;
-      this.request=null;
-    } catch { this.message=this.t.failed; }
-    this.busy=false;
-    this.render();
-    this.timer=setTimeout(()=>{this.message="";if(this.isConnected) this.render();},3500);
+    this.timer=setTimeout(()=>{
+      if (this.refreshToken!==token) return;
+      this.message="";
+      if (this.isConnected) this.render();
+    },this.messageKind==="good"?3500:8000);
   }
   status(key,title) {
     const value=this.state(key);
@@ -865,6 +958,32 @@ class VeoliaCard extends HTMLElement {
     return `<button class="chip ${kind}" data-more="${key}" aria-label="${title} : ${state}">
       ${icon(!known?"help-circle-outline":active?"alert-circle-outline":"check-circle-outline")}${caption}${known?"":" · —"}</button>`;
   }
+  gapDates() {
+    const dates=this.attr("history_gaps","dates");
+    return Array.isArray(dates)?dates.slice(-5).filter(validDay)
+      .map(day=>when(day,this.lang,{day:"numeric",month:"short"})).join(" · "):"";
+  }
+  issue(diff,key) {
+    const t=this.t;
+    let label,detail="";
+    if (diff) {
+      label=key==="year_delta"?t.yearGap:t.monthGap;
+      detail=(diff>0?"+":"")+amount(diff,"L",this.lang);
+    } else {
+      const count=this.num("history_gaps");
+      if (count>0) {
+        key="history_gaps";
+        label=t.gapLabel(count);
+        if (count===1) detail=this.gapDates();
+      } else {
+        if (this.state("consistency_problem")!=="on") return "";
+        key="consistency_problem";
+        label=t.mismatch;
+      }
+    }
+    return `<button class="issue warn" data-more="${key}">${icon("information-outline")}${label}
+      ${detail?`<b>${detail}</b>`:""}</button>`;
+  }
   details() {
     const t=this.t;
     const lines=metrics.map((key,i)=>{
@@ -874,9 +993,15 @@ class VeoliaCard extends HTMLElement {
       const str=i<5?(value==null?"—":`${fmt(value,this.lang,2)} L/${this.lang==="fr"?"j":"d"}`):amount(value,i<7?"L":"m³",this.lang);
       return `<button class="metric row" data-more="${key}"><span>${t.metrics[i]}${date?`<small>${date}</small>`:""}</span><b>${str}</b></button>`;
     }).join("");
-    const last=new Date(this.state("last_sync"));
-    const sync=Number.isFinite(last.getTime())?last.toLocaleString(this.lang,{timeZone:this.zone,month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"—";
-    return `${lines}<button class="sync" data-more="last_sync">${t.sync} · ${sync}</button>`;
+    const times=[["last_sync",t.lastSync],["next_sync",t.nextSync]].map(([key,label])=>{
+      const time=this.syncTime(this.state(key));
+      return time?`<button data-more="${key}"><span>${label}</span><b>${time}</b></button>`:"";
+    }).join("");
+    const gaps=this.num("history_gaps");
+    const preview=this.gapDates();
+    const history=gaps==null?"":`<button data-more="history_gaps"><span>${t.gaps}</span><b>${fmt(gaps,this.lang)}</b></button>
+      ${gaps>0 && preview?`<small>${gaps>5?"… · ":""}${preview}</small>`:""}`;
+    return `<div class="syncInfo">${times}${history}</div>${lines}`;
   }
   financeLine(key,label,value,note="") {
     const tag=this.ids[key]?"button":"div";
@@ -1082,13 +1207,17 @@ class VeoliaCard extends HTMLElement {
     const whenRead=when(latest,lang,{day:"numeric",month:"short"});
     const unitBar=`<div class="switch">${choices.map((u,i)=>`<button data-unit="${i}" aria-pressed="${unit===u}">${u}</button>`).join("")}</div>`;
     const title=this.cfg.title || t.water;
-    const subtitle=this.message || `${t.read} · ${whenRead}`;
+    const subtitle=this.busy?t.waiting:`${t.read} · ${whenRead}`;
+    const problem=this.syncProblem();
+    const feedback=this.busy?"":(this.messageKind==="warn" && this.message) || problem || this.message;
+    const tone=problem?"warn":this.messageKind;
     const header=`
       <header><div class="brand">${logo}</div>
         <div class="name"><b>${escape(title)}</b><div class="small" role="status">${escape(subtitle)}</div></div>
         ${this.cfg.compact && !inFinance?unitBar:'<span class="cap">Veolia</span>'}
-        <button class="refresh" data-action="refresh" title="${t.refresh}" aria-label="${t.refresh}" ${this.busy || !this.ids.refresh || this.state("refresh")==="unavailable"?"disabled":""}>${icon("refresh")}</button>
+        <button class="refresh" data-action="refresh" title="${t.refresh}" aria-label="${t.refresh}" ${this.busy || !this.ids.refresh || !this.state("refresh") || this.state("refresh")==="unavailable"?"disabled":""}>${icon("refresh")}</button>
       </header>
+      ${feedback?`<div class="syncNotice ${tone}" role="status">${escape(feedback)}</div>`:""}
       <nav class="tabs ${enabled?"finance-tabs":""}">${(enabled?tabs:periods).map((p,i)=>`<button data-period="${i}" aria-pressed="${i===tab}">${t[p]}</button>`).join("")}</nav>`;
     if (inFinance) {
       this.root.innerHTML=header+(states.every(v=>v==="unavailable")?`<div class="empty">${t.offline}</div>`:this.finances());
@@ -1153,9 +1282,7 @@ class VeoliaCard extends HTMLElement {
         ${!discreet && this.state("away_usage")==="on"?this.status("away_usage",t.away):""}
         ${this.state("reading_overdue")==="on"?this.status("reading_overdue",t.overdue):""}
       </div>
-      ${diff || this.state("consistency_problem")==="on"?`<button class="issue warn" data-more="${diff?diffKey:"consistency_problem"}">
-        ${icon("information-outline")}${diff?(isYear?t.yearGap:t.monthGap):t.mismatch}
-        ${diff?`<b>${diff>0?"+":""}${amount(diff,"L",lang)}</b>`:""}</button>`:""}
+      ${this.issue(diff,diffKey)}
       <div class="foot">
         <button data-more="index">${t.index} &nbsp;<strong>${amount(this.num("index"),"m³",lang)}</strong></button>
         ${discreet?"":`<button data-more="water_price">${t.rate} &nbsp;<strong>${price==null?"—":fmt(price,lang,4)+" €/m³"}</strong></button>`}

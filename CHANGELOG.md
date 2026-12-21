@@ -2,6 +2,9 @@
 
 ## En développement
 
+- Messages d’actualisation en français et anglais. Le bouton respecte le délai publié par le compteur.
+- Graphique distinguant les valeurs nulles, absentes et partielles. Affichage des dates manquantes et des synchronisations dans les détails.
+
 - La carte et l’éditeur réutilisent les compteurs repérés tant que le registre reste stable. Les entités dont l’état apparaît ou disparaît sont prises en compte.
 - Les évolutions affichent la référence de l’année précédente sur les périodes comparables. Sans données de comparaison ou en cas de périodes incompatibles, les totaux restent visibles sans pourcentage.
 
