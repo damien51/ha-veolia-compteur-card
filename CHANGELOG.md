@@ -1,5 +1,13 @@
 # Veolia Compteur Card
 
+## v1.6.0 — Périodes passées
+
+- Des flèches à côté de la date permettent de remonter jour par jour, semaine par semaine, mois par mois ou année par année, jusqu’au premier relevé enregistré dans Home Assistant. **Actuel** ramène à la période en cours.
+- Le volume, le coût et le graphique suivent la période choisie, avec le nombre de jours sans relevé. Les valeurs passées additionnent les statistiques journalières et peuvent différer du total officiel de Veolia.
+- Le mode discret masque aussi les montants passés. Le format compact n’a pas de flèches.
+
+Fonctionne avec les versions de l’intégration déjà prises en charge. Aucune reconfiguration nécessaire.
+
 ## v1.5.0 — Factures ignorées
 
 - L’onglet Finances indique le nombre de factures illisibles ou en double que l’intégration a ignorées. Les montants qui peuvent en dépendre restent inconnus.

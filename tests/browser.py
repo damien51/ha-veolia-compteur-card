@@ -58,6 +58,16 @@ with sync_playwright() as pw:
         if not mobile:
             page.keyboard.press("Escape")
             expect(tip).to_be_hidden()
+            card.locator('[data-step="-1"]').focus()
+            page.keyboard.press("Enter")
+            expect(card.locator(".when")).to_contain_text("1 juin – 7 juin")
+            expect(card.locator(".value")).to_contain_text("0,770")
+            # June 1 is the first reading: the focus moves to the arrow that still works.
+            expect(card.locator('[data-step="-1"]')).to_be_disabled()
+            expect(card.locator('[data-step="1"]')).to_be_focused()
+            page.keyboard.press("Enter")
+            expect(card.locator(".when")).to_contain_text("8 juin – 14 juin")
+            expect(card.locator('[data-step="1"]')).to_be_disabled()
             card.locator('[data-period="4"]').click()
             expect(card.locator(".invoice")).to_contain_text("89,12")
             expect(card.locator(".ignored")).to_contain_text("2 factures")

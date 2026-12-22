@@ -764,3 +764,85 @@ test("weekly detail compares matching weekdays and flags incomplete historical c
   c.renderChart();
   assert.doesNotMatch(box.innerHTML,/Semaine précédente/);
 });
+
+function browsing(tab,rows,language="fr") {
+  const h={...home(),language};
+  const ids=addMeter(h,"a","100","12");
+  h.states[ids.daily].attributes.date_releve="2026-06-14";
+  const c=card(h,"100");
+  const requests=[];
+  c.h.callWS=async query=>{
+    requests.push(query);
+    const since=query.start_time.slice(0,10);
+    return Object.fromEntries(query.statistic_ids.map(id=>[id,Object.entries(rows).filter(([d])=>d>=since)
+      .map(([d,[L,cost]])=>({start:d+"T10:00:00Z",state:id.includes(":cout_")?cost:L})).filter(r=>r.state!=null)]));
+  };
+  c.action({detail:1,target:{closest:()=>({dataset:{period:String(tab)}})}});
+  const press=dataset=>c.action({detail:1,target:{closest:()=>({dataset})}});
+  return {c,press,requests,settled:()=>new Promise(resolve=>setImmediate(resolve))};
+}
+const daysFrom=(start,count,value)=>Object.fromEntries(Array.from({length:count},(_,i)=>
+  [new Date(Date.parse(start)+864e5*i).toISOString().slice(0,10),value]));
+
+test("arrows browse past months from daily statistics and stop at the first reading",async()=>{
+  const rows=daysFrom("2025-11-20",207,[100,0.5]);
+  delete rows["2025-12-07"];
+  const {c,press,requests,settled}=browsing(2,rows);
+  await settled();
+  assert.match(c.root.innerHTML,/data-step="1"[^>]*disabled/);
+  assert.equal(requests.at(-1).start_time,"2025-12-17T00:00:00Z");
+  press({step:"-1"});
+  await settled();
+  assert.equal(requests.at(-1).start_time,"2000-01-01T00:00:00Z");
+  assert.match(c.root.innerHTML,/mai 2026/);
+  assert.match(c.root.innerHTML,/3,100 <span>m³/);
+  assert.match(c.root.innerHTML,/15,50\s€/);
+  assert.doesNotMatch(c.root.innerHTML,/class="summary"|sans relevé/);
+  const count=requests.length;
+  for (let i=0;i<5;i++) press({step:"-1"});
+  assert.match(c.root.innerHTML,/décembre 2025.*?1 jour sans relevé.*?3,000 <span>m³/s);
+  press({step:"-1"});
+  // The meter's first month starts at its first reading, without false gaps.
+  assert.match(c.root.innerHTML,/novembre 2025/);
+  assert.match(c.root.innerHTML,/1,100 <span>m³/);
+  assert.doesNotMatch(c.root.innerHTML,/sans relevé/);
+  assert.match(c.root.innerHTML,/data-step="-1"[^>]*disabled/);
+  assert.equal(c.series().filter(p=>p.future).length,19);
+  assert.equal(requests.length,count);
+  press({action:"now"});
+  assert.equal(c.past,null);
+  assert.match(c.root.innerHTML,/juin 2026/);
+});
+
+test("past days, weeks and years use whole calendar periods and return to the present",async()=>{
+  for (const [tab,back,text,volume] of [
+    [0,"2026-06-13",/13 juin/,/100 <span>L/],[1,"2026-06-07",/1 juin – 7 juin/,/0,700 <span>m³/],
+    [3,"2025-12-31",/>2025</,/36,500 <span>m³/],
+  ]) {
+    const {c,press,settled}=browsing(tab,daysFrom("2025-01-01",530,[100,0.5]));
+    await settled();
+    press({step:"-1"});
+    await settled();
+    assert.equal(c.past,back);
+    assert.match(c.root.innerHTML,text);
+    assert.match(c.root.innerHTML,volume);
+    press({step:"1"});
+    assert.equal(c.past,null);
+    press({step:"-1"});
+    press({period:"2"});
+    assert.equal(c.past,null);
+  }
+});
+
+test("past periods never show costs in privacy mode and are absent from the compact card",async()=>{
+  const {c,press,requests,settled}=browsing(2,daysFrom("2026-01-01",165,[100,0.5]),"en");
+  c.setConfig({...c.cfg,period:"month",privacy:true});
+  press({step:"-1"});
+  await settled();
+  assert.match(c.root.innerHTML,/May 2026/);
+  assert.doesNotMatch(c.root.innerHTML,/€/);
+  assert.deepEqual(Array.from(requests.at(-1).statistic_ids),["veolia_compteur:eau_100"]);
+  c.setConfig({...c.cfg,compact:true});
+  assert.equal(c.past,null);
+  assert.doesNotMatch(c.root.innerHTML,/data-step/);
+});
