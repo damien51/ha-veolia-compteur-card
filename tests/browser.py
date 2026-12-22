@@ -12,7 +12,10 @@ with sync_playwright() as pw:
                                 has_touch=mobile, is_mobile=mobile)
         errors = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
-        page.set_content('<meta name="viewport" content="width=device-width, initial-scale=1">')
+        # A real address gives the card its browser storage.
+        page.route("http://card.test/", lambda route: route.fulfill(content_type="text/html",
+            body='<meta name="viewport" content="width=device-width, initial-scale=1">'))
+        page.goto("http://card.test/")
         page.clock.set_fixed_time("2026-06-15T12:00:00Z")
         page.add_script_tag(path=str(script))
         page.evaluate("""mobile => {
@@ -57,7 +60,24 @@ with sync_playwright() as pw:
         expect(tip).to_contain_text("Semaine précédente")
         rect = tip.bounding_box()
         assert rect["y"] + rect["height"] <= card.locator(".plot").bounding_box()["y"]
-        if not mobile:
+        if mobile:
+            # The first touch showed the detail; the tip or a second touch opens the day.
+            back = lambda: card.locator('[data-period="1"]').tap()
+            tip.tap()
+            expect(card.locator(".when")).to_contain_text("8 juin")
+            expect(card.locator('[data-period="0"]')).to_have_attribute("aria-pressed", "true")
+            back()
+            expect(card.locator(".when")).to_contain_text("8 juin – 14 juin")
+            card.locator(".col").nth(1).tap()
+            expect(tip).to_be_visible()
+            card.locator(".col").nth(1).tap()
+            expect(card.locator(".when")).to_contain_text("9 juin")
+            back()
+        else:
+            card.locator(".col").nth(2).click()
+            expect(card.locator(".when")).to_contain_text("10 juin")
+            card.locator('[data-period="1"]').click()
+            card.locator(".col").nth(1).focus()
             page.keyboard.press("Escape")
             expect(tip).to_be_hidden()
             card.locator('[data-step="-1"]').focus()
@@ -71,21 +91,35 @@ with sync_playwright() as pw:
             expect(card.locator(".when")).to_contain_text("8 juin – 14 juin")
             expect(card.locator('[data-step="1"]')).to_be_disabled()
             card.locator('[data-period="4"]').click()
-            expect(card.locator(".invoice")).to_contain_text("89,12")
+            expect(card.locator(".fold-billing > summary")).to_contain_text("89,12")
             expect(card.locator(".ignored")).to_contain_text("2 factures")
             assert card.locator(".annual").bounding_box()["width"] > 850
+            assert card.locator(".fold-billing").evaluate("d => d.open")
             page.set_viewport_size({"width": 390, "height": 920})
-            expect(card.locator(".fold")).to_have_count(2)
+            expect(card.locator(".fold-billing")).not_to_have_attribute("open", "")
             expect(card.locator(".ignored")).to_be_visible()
             card.locator(".fold-billing > summary").click()
-            expect(card.locator(".billing")).to_contain_text("Prix moyen TTC")
+            expect(card.locator(".billing").get_by_text("Prix moyen TTC", exact=True)).to_be_visible()
+            card.locator('[data-period="0"]').click()
+            card.locator(".fold-chart > summary").click()
+            expect(card.locator(".plot")).to_be_hidden()
+            card.locator('[data-unit="1"]').click()
+            expect(card.locator(".plot")).to_be_hidden()
+            card.locator('[data-action="layout"]').click()
+            expect(card.locator(".plot")).to_be_visible()
+            expect(card.locator(".panel")).to_have_count(0)
+            assert page.evaluate("Object.values(localStorage).length") == 1
+            card.locator('[data-action="layout"]').click()
+            expect(card.locator(".plot")).to_be_hidden()
+            card.locator(".fold-chart > summary").click()
+            expect(card.locator(".plot")).to_be_visible()
             page.evaluate("document.querySelector('veolia-compteur-card').setConfig({compact:true,period:'day',theme:'home-assistant'})")
             expect(card.locator(".col")).to_have_count(7)
-            assert card.bounding_box()["height"] < 320
+            assert card.bounding_box()["height"] < 340
             page.set_viewport_size({"width": 1100, "height": 920})
             page.evaluate("document.querySelector('veolia-compteur-card').setConfig({theme:'light',period:'finances'})")
-            expect(card.locator(".fold")).to_have_count(0)
-        assert card.evaluate("c => [...c.root.querySelectorAll('.tabs,.chart,.annual,.invoice')].every(el => el.scrollWidth <= el.clientWidth + 1)")
+            expect(card.locator(".fold-billing")).to_have_attribute("open", "")
+        assert card.evaluate("c => [...c.root.querySelectorAll('.tabs,.period,.chart,.annual,.billing')].every(el => el.scrollWidth <= el.clientWidth + 1)")
         assert not errors, errors
         print("OK", "mobile" if mobile else "desktop")
         page.close()

@@ -41,7 +41,9 @@ Sur téléphone, les panneaux se replient derrière leur chiffre clé :
 
 <img src="images/finances-mobile.png" width="380" alt="Prochain prélèvement, mensualisation et panneaux repliés sur mobile">
 
-### Format compact
+### Vue compacte
+
+Le bouton à côté de l’actualisation passe d’une vue à l’autre. Dans la vue complète, touchez le titre d’une section pour la replier.
 
 <img src="images/compact.png" width="380" alt="Carte compacte du mois en cours, avec mini graphique">
 
@@ -66,7 +68,7 @@ La carte peut reprendre les couleurs et les arrondis de votre thème : choisisse
 Téléchargez [ha-veolia-compteur-card.js](https://github.com/damien51/ha-veolia-compteur-card/releases/latest/download/ha-veolia-compteur-card.js) et copiez-le dans `www/` du dossier de configuration. Dans **Paramètres → Tableaux de bord → ⋮ → Ressources**, ajoutez un **Module JavaScript** :
 
 ```text
-/local/ha-veolia-compteur-card.js?v=1.7.0
+/local/ha-veolia-compteur-card.js?v=1.8.0
 ```
 
 Rechargez la page. Pour les mises à jour manuelles, remplacez le fichier et adaptez `?v=`. Ne chargez qu’une seule copie du module, y compris si vous utilisiez déjà `frontend.extra_module_url`.
@@ -90,7 +92,7 @@ unit: "€"
 | `period` | `day`, `week`, `month`, `year`, `finances` (si activé) | `day` |
 | `unit` | `L`, `m³`, `€` | L pour le jour, m³ pour les autres périodes |
 | `theme` | `auto`, `light`, `dark`, `home-assistant` (couleurs de votre thème) | `auto` |
-| `compact` | `true` ou `false` | `false` |
+| `compact` | `true` ou `false` : vue affichée au départ | `false` |
 | `privacy` | Mode discret pour les écrans partagés | `false` |
 
 Avec plusieurs abonnements, ajoutez une carte par compteur et choisissez le numéro correspondant dans chaque éditeur. Les libellés suivent la langue de Home Assistant (français ou anglais).

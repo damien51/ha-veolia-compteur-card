@@ -10,11 +10,12 @@ const clock = class extends Date {
   static now() { return Date.parse(clock.instant); }
 };
 clock.instant = "2026-06-15T12:00:00Z";
-runInNewContext(readFileSync(join(__dirname,"../dist/ha-veolia-compteur-card.js"),"utf8"), {
+const context={
   HTMLElement: class {}, window:{}, Date:clock, setTimeout:()=>1, clearTimeout:()=>{},
   customElements:{get:name=>elements.get(name), define:(name,cls)=>elements.set(name,cls)},
   document:{createElement:()=>({addEventListener(){}})},
-});
+};
+runInNewContext(readFileSync(join(__dirname,"../dist/ha-veolia-compteur-card.js"),"utf8"),context);
 const Card = elements.get("veolia-compteur-card");
 const Editor = elements.get("veolia-compteur-card-editor");
 
@@ -165,11 +166,10 @@ test("only explicit confirmations count; excluded rows remain inspectable outsid
   assert.match(html,/Dans 29 jours/);
   assert.doesNotMatch(html,/impayé|unexpected/i);
   c.setConfig({...c.cfg,compact:true});
-  const [mini,details]=c.root.innerHTML.split('<details class="expand"');
+  const mini=c.root.innerHTML;
   assert.match(mini,/Confirmés · 1\/4/);
   assert.match(mini,/Sans confirmation · 2/);
   assert.doesNotMatch(mini,/data-due|Comparaison annuelle/);
-  assert.match(details,/data-due/);
 });
 
 test("the HA calendar sets the countdown across DST and never turns a past due date into a payment",()=>{
@@ -424,17 +424,18 @@ test("partial price sensors render independently and invalid values stay unknown
   assert.doesNotMatch(html,/oops|Infinity|bogus|NaN/);
 });
 
-test("compact mode keeps prices and reliability inside expanded details",()=>{
+test("compact finances keep to the essentials and the full view shows prices",()=>{
   clock.instant="2026-06-15T12:00:00Z";
   const c=finances({price_match:"estimated",estimated_invoice_price:4.1256,billed_price_year:4.12,billed_price_change:3.5},undefined,"fr",{
     billed_price_year:{reliability:"confirmed"},billed_price_change:{reliability:"confirmed"},
   });
   c.setConfig({...c.cfg,compact:true});
-  const [mini,details]=c.root.innerHTML.split('<details class="expand"');
-  assert.doesNotMatch(mini,/Prix de l’eau et prévisions|Prix moyen TTC par année/);
-  assert.match(details,/Prix de l’eau et prévisions/);
-  assert.match(details,/Prix moyen TTC par année/);
-  assert.match(details,/estimation n’est pas un tarif contractuel/);
+  assert.doesNotMatch(c.root.innerHTML,/Prix de l’eau et prévisions|Prix moyen TTC par année/);
+  assert.match(c.root.innerHTML,/Dernière facture TTC/);
+  c.action({detail:1,target:{closest:()=>({dataset:{action:"layout"}})}});
+  assert.match(c.root.innerHTML,/Prix de l’eau et prévisions/);
+  assert.match(c.root.innerHTML,/Prix moyen TTC par année/);
+  assert.match(c.root.innerHTML,/estimation n’est pas un tarif contractuel/);
 });
 
 test("new financial suffixes resolve without translation keys in both languages",()=>{
@@ -811,7 +812,7 @@ test("arrows browse past months from daily statistics and stop at the first read
   const {c,press,requests,settled}=browsing(2,rows);
   await settled();
   assert.match(c.root.innerHTML,/data-step="1"[^>]*disabled/);
-  assert.equal(requests.at(-1).start_time,"2025-12-17T00:00:00Z");
+  assert.equal(requests.at(-1).start_time,"2024-12-31T00:00:00Z");
   press({step:"-1"});
   await settled();
   assert.equal(requests.at(-1).start_time,"2000-01-01T00:00:00Z");
@@ -898,7 +899,7 @@ test("compact layout shows only active alerts and leaves out the meter details",
 
 test("month and year show their total once, next to the forecast",()=>{
   const c=finances({monthly:7,yearly:70,forecast_month:9,forecast_year:90});
-  for (const [period,total,text] of [["month","7,000","Prévision fin de mois"],["year","70,000","Prévision fin d’année"]]) {
+  for (const [period,total,text] of [["month","7,000","Fin de mois"],["year","70,000","Fin d’année"]]) {
     c.setConfig({...c.cfg,period});
     assert.equal(c.root.innerHTML.split(total).length-1,1);
     assert.match(c.root.innerHTML,new RegExp(text));
@@ -907,22 +908,57 @@ test("month and year show their total once, next to the forecast",()=>{
   assert.match(c.root.innerHTML,/Ce mois[^]*7,000\sm³/);
 });
 
-test("finances fold on narrow cards and stay open on wide ones without losing a value",()=>{
+test("finance panels start folded on narrow cards and open on wide ones",()=>{
   const fields={plan_total:20,plan_paid:10,plan_end:"2026-07-14",invoiced_year:5,last_payment:10,last_payment_date:"2026-06-01"};
   const plan=[{date:"2026-06-01",amount:10,status:"paid"},{date:"2026-07-14",amount:10,status:"upcoming"}];
   const c=finances(fields,plan,"fr",{invoiced_year:{ignored_invoices:2}});
-  const keys=()=>[...new Set(c.root.innerHTML.match(/data-more="\w+"/g))].sort();
-  const narrow=keys();
-  assert.match(c.root.innerHTML,/fold billing"><small class="note ignored">/);
-  assert.match(c.root.innerHTML,/fold-billing" ><summary><span>Dernière facture TTC<\/span><b>90,00\s€/);
-  assert.match(c.root.innerHTML,/<details class="schedule" >[^]*Fin du plan/);
+  const open=()=>c.root.innerHTML.match(/(?<=data-fold="fold-)\w+(?=" open)/g);
+  // The warning stays visible while its panel is folded.
+  assert.match(c.root.innerHTML,/panel billing"><small class="note ignored">/);
+  assert.match(c.root.innerHTML,/<summary><span>Dernière facture TTC<\/span><b >90,00\s€/);
+  assert.match(c.root.innerHTML,/<details class="schedule"[^]*Fin du plan/);
+  assert.deepEqual(Array.from(open()),["plan"]);
   c.clientWidth=900;
   c.render();
-  assert.doesNotMatch(c.root.innerHTML,/fold/);
-  assert.match(c.root.innerHTML,/class="note ignored"/);
-  assert.deepEqual(keys(),narrow);
-  c.setConfig({...c.cfg,compact:true});
-  assert.match(c.root.innerHTML,/fold-billing/);
+  assert.deepEqual(Array.from(open()),["plan","billing","annual"]);
+});
+
+test("layout and folded sections are remembered for one configuration only",()=>{
+  const saved=new Map();
+  context.localStorage={getItem:k=>saved.get(k) ?? null,setItem:(k,v)=>saved.set(k,v)};
+  try {
+    const c=finances();
+    const tap=dataset=>c.action({detail:1,target:{closest:()=>({dataset})}});
+    const fold=(key,open)=>c.action({target:{closest:s=>s==="summary"?{parentElement:{dataset:{fold:key},open}}:null}});
+    c.setConfig({...c.cfg,period:"day"});
+    assert.match(c.root.innerHTML,/data-fold="fold-chart" open/);
+    fold("fold-chart",true);
+    tap({unit:"1"});
+    assert.match(c.root.innerHTML,/data-fold="fold-chart" >/);
+    tap({action:"layout"});
+    assert.match(c.root.className,/compact/);
+    assert.match(c.root.innerHTML,/Passer en vue complète/);
+    const again=finances();
+    again.setConfig({...c.cfg});
+    assert.match(again.root.className,/compact/);
+    again.action({detail:1,target:{closest:()=>({dataset:{action:"layout"}})}});
+    assert.doesNotMatch(again.root.className,/compact/);
+    assert.match(again.root.innerHTML,/data-fold="fold-chart" >/);
+    again.setConfig({...c.cfg,title:"Maison"});
+    assert.match(again.root.innerHTML,/data-fold="fold-chart" open/);
+    for (const broken of ["null","[","{\"open\":3,\"compact\":\"yes\"}"]) {
+      for (const key of saved.keys()) saved.set(key,broken);
+      again.setConfig({...c.cfg});
+      assert.doesNotMatch(again.root.className,/compact/);
+      assert.match(again.root.innerHTML,/data-fold="fold-chart" open/);
+    }
+    context.localStorage={getItem(){throw new Error("blocked");},setItem(){throw new Error("blocked");}};
+    again.setConfig({...c.cfg});
+    again.action({detail:1,target:{closest:()=>({dataset:{action:"layout"}})}});
+    assert.match(again.root.className,/compact/);
+  } finally {
+    delete context.localStorage;
+  }
 });
 
 test("the Home Assistant look is a choice and the current look stays the default",()=>{
@@ -932,4 +968,69 @@ test("the Home Assistant look is a choice and the current look stays the default
     c.setConfig({...c.cfg,theme});
     assert.equal(c.root.className,expected);
   }
+});
+
+test("daily bars above the current threshold are flagged, never in the past, in euros or per year",async()=>{
+  const {c,press,settled}=browsing(1,{...daysFrom("2025-06-01",379,[100,0.5]),"2026-06-10":[151,0.7],"2026-06-11":[150,0.7]});
+  c.h.entities["binary_sensor.high"]={device_id:"a",translation_key:"high_usage"};
+  c.h.states["binary_sensor.high"]={state:"off",attributes:{seuil_l:150}};
+  c.ids.high_usage="binary_sensor.high";
+  const box={querySelector:()=>({addEventListener(){}})};
+  await settled();
+  const query=c.root.querySelector;
+  const chart=()=>{ c.root.querySelector=()=>box; c.renderChart(); c.root.querySelector=query; return box.innerHTML; };
+  for (const unit of ["L","m³"]) {
+    c.chosen=unit;
+    assert.equal(chart().match(/<i class="[^"]*over"/g).length,1);
+    assert.match(chart(),/class="limit"/);
+    assert.match(chart(),/10 juin · [^"]*au-dessus du seuil actuel/);
+  }
+  c.h.states["binary_sensor.high"].attributes.seuil_l=900;
+  assert.doesNotMatch(chart(),/class="limit"/,"a distant threshold must not flatten the bars");
+  c.h.states["binary_sensor.high"].attributes.seuil_l=90;
+  c.chosen="€";
+  assert.doesNotMatch(chart(),/over"|class="limit"/);
+  c.unit="L";
+  press({step:"-1"});
+  await settled();
+  assert.doesNotMatch(chart(),/over"|class="limit"/);
+  press({period:"3"});
+  assert.doesNotMatch(chart(),/over"|class="limit"/);
+});
+
+test("month and year compare with the same period one year earlier",async()=>{
+  const {c,settled}=browsing(2,{...daysFrom("2025-05-10",36,[200,1]),...daysFrom("2025-06-15",365,[100,0.5])});
+  await settled();
+  let data=c.series();
+  assert.equal(data[0].previous,0.2);
+  assert.equal(data[20].previous,0.1);
+  c.tab=3;
+  data=c.series();
+  assert.equal(data[3].previous,null);
+  assert.equal(data[4].previousPartial,true,"May 2025 starts on the 10th");
+  assert.equal(data[5].previousPartial,false);
+  assert.equal(data[5].running,true);
+  c.latest=c.past="2028-02-29";
+  c.tab=2;
+  assert.equal(c.series()[28].previous,null,"29 February has no counterpart");
+});
+
+test("a bar opens its month then its day, and the tabs lead back",async()=>{
+  const {c,press,settled}=browsing(3,daysFrom("2025-01-01",530,[100,0.5]));
+  await settled();
+  const tap=(open,armed)=>{ c.armed=armed; press({point:"0",open}); };
+  c.root.querySelector=()=>null;
+  c.pick=()=>{};
+  tap("2026-04-01",false);
+  assert.equal(c.tab,3,"a first touch only shows the detail");
+  tap("2026-04-01",true);
+  assert.deepEqual([c.tab,c.past],[2,"2026-04-01"]);
+  tap("2026-04-12",true);
+  assert.deepEqual([c.tab,c.past],[0,"2026-04-12"]);
+  press({period:"2"});
+  assert.deepEqual([c.tab,c.past],[2,"2026-04-01"]);
+  press({period:"2"});
+  assert.deepEqual([c.tab,c.past],[2,null],"a second press returns to the current month");
+  tap("2026-06-14",true);
+  assert.deepEqual([c.tab,c.past],[0,null]);
 });
