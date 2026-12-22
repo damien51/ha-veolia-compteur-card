@@ -1,5 +1,11 @@
 # Veolia Compteur Card
 
+## v1.4.1 — Tests dans Chromium
+
+GitHub Actions teste la carte dans Chromium sur ordinateur et écran tactile simulé. Les contrôles couvrent le mode discret, la navigation au clavier et les comparaisons hebdomadaires et annuelles.
+
+Ces contrôles sont obligatoires avant fusion sur `main`. Aucun changement fonctionnel dans Home Assistant. Aucune reconfiguration nécessaire.
+
 ## v1.4.0 — Mode discret, graphiques et comparaison annuelle
 
 - Sur grand écran, la comparaison annuelle occupe toute la largeur et présente côte à côte les factures et les volumes.
