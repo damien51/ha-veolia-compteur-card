@@ -1,5 +1,12 @@
 # Veolia Compteur Card
 
+## v1.8.1 — Vue compacte plus petite
+
+- La page ne bouge plus quand on change d’onglet, de période ou de vue, ou qu’on replie une section, avec une carte placée en bas du tableau de bord. Un espace vide peut rester sous la carte ; il disparaît quand vous remontez.
+- La vue compacte est environ un quart moins haute. L’évolution n’y affiche plus « vs veille » : survolez-la pour voir la période comparée.
+
+Fonctionne avec les versions de l’intégration déjà prises en charge. Aucune reconfiguration nécessaire.
+
 ## v1.8.0 — Compacte ou complète, d’un toucher
 
 - Un bouton en haut de la carte passe de la vue compacte à la vue complète, et inversement.

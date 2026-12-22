@@ -1,5 +1,5 @@
 // Veolia Compteur Card · UI and both translations share one cache version.
-const VERSION = "1.8.0";
+const VERSION = "1.8.1";
 const TAG = "veolia-compteur-card";
 const periods = ["day", "week", "month", "year"];
 const tabs = [...periods,"finances"];
@@ -9,7 +9,7 @@ const labels = {
     water:"Eau", day:"Jour", week:"Semaine", month:"Mois", year:"Année",
     compare:["vs veille","vs semaine préc.","vs mois préc.","mois comparables"],
     charts:["7 derniers jours","Semaine du relevé","Jours du mois","Mois de l’année"],
-    pastCharts:["Sept jours","Jours de la semaine"], before:"Période précédente", after:"Période suivante", now:"Période actuelle", back:"Revenir à la période actuelle",
+    pastCharts:["Sept jours","Jours de la semaine"], before:"Période précédente", after:"Période suivante", now:"Période actuelle", nowShort:"Actuel", back:"Revenir à la période actuelle",
     read:"Relevé", refresh:"Actualiser les relevés",
     waiting:"Actualisation…", sent:"Demande envoyée", failed:"Échec de la synchronisation. Vérifiez la connexion à Veolia.",
     nextSync:"Prochaine synchronisation prévue", lastSync:"Dernière synchronisation réussie",
@@ -85,7 +85,7 @@ const labels = {
     water:"Water", day:"Day", week:"Week", month:"Month", year:"Year",
     compare:["vs prior day","vs prior week","vs prior month","matched months"],
     charts:["Last 7 days","Reading week","Days of the month","Months of the year"],
-    pastCharts:["Seven days","Days of the week"], before:"Previous period", after:"Next period", now:"Current period", back:"Back to the current period",
+    pastCharts:["Seven days","Days of the week"], before:"Previous period", after:"Next period", now:"Current period", nowShort:"Current", back:"Back to the current period",
     read:"Reading", refresh:"Refresh readings",
     waiting:"Refreshing…", sent:"Request sent", failed:"Sync failed. Check the connection to Veolia.",
     nextSync:"Next scheduled sync", lastSync:"Last successful sync",
@@ -564,6 +564,7 @@ button.alarm:hover:not(:disabled){color:var(--ink)}
 .tip[data-hint]:after{content:attr(data-hint) " ›";display:block;margin-top:2px;text-decoration:underline;text-underline-offset:2px}
 .chartNote{margin-top:6px;text-align:center;color:var(--muted);font-size:12px}
 .empty{color:var(--muted);padding:27px 0;text-align:center}.empty button{display:block;color:var(--accent);margin:10px auto 0}
+.empty.wait{display:grid;place-items:center;min-height:210px;padding:0}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:2px 0 10px}
 .pair>button{text-align:left;min-width:0}
 .pair>button+button{border-left:1px solid var(--line);padding-left:16px}
@@ -587,21 +588,36 @@ details[open]>summary .icon{transform:rotate(180deg)}
 .metric{width:100%;font-size:13px;border-bottom:1px solid var(--line);padding:10px 0;text-align:left}
 .metric small{display:block;margin-top:1px}
 .metric b{text-align:right}
-.compact .tabs{margin-top:12px}
-.compact .overview{display:flex;align-items:flex-end;gap:12px;margin:0}
-.compact .hero{flex:1;min-width:0;padding:4px 0 0}
-.compact .value{margin:0}
-.compact .delta{margin-top:4px;font-size:12px;flex-wrap:nowrap;white-space:nowrap}
+ha-card.compact{padding:12px clamp(12px,4cqw,16px)}
+.compact .brand{width:36px;height:36px;border-radius:12px}
+.compact .name b{font-size:17px;line-height:1.2}.compact .name .small{font-size:12px;line-height:1.3}
+.compact .round{width:32px;height:32px}.compact .round .icon{width:18px;height:18px}
+.compact .tabs,.compact .period{margin-top:8px}
+.compact .tabs{padding:3px}.compact .tabs button{min-height:28px;font-size:13px}
+.compact .switch{padding:2px}.compact .switch button{min-height:26px}
+.compact .steppers button{width:28px;height:28px}
+.compact .overview{display:flex;align-items:flex-end;gap:12px;margin:6px 0 0}
+.compact .hero{flex:1;min-width:0;padding:0}
+.compact .reading{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px}
+.compact .reading>.small{flex:0 0 100%}
+.compact .value{flex:0 0 100%;text-align:left;margin:0;line-height:44px;font-size:clamp(34px,11cqw,42px)}
+.compact .value.long{font-size:clamp(27px,8.8cqw,36px)}.compact .value.wide{font-size:clamp(21px,6.8cqw,29px)}
+.compact .secondary{font-size:15px}
+.compact .delta{margin:0;min-height:28px;font-size:12px;white-space:nowrap}
+.compact .badge{font-size:12px;padding:3px 7px}
+.compact .issue{margin-top:6px;padding:4px 10px}
 .compact .chart{flex:none;width:44%}
-.compact .plot{height:88px;margin:0;padding:0}
+.compact .plot{height:72px;margin:0;padding:0}
 .compact .plot.dense .col:not(.hot):not(.picked) span{visibility:hidden}
 .compact .plot.dense:not(:has(.hot)) .col:nth-of-type(10n) span,.compact .plot.dense:not(:has(.hot)) .col:nth-of-type(1) span{visibility:visible}
 .compact .limit,.compact .axis,.compact .mean,.compact .col em,.compact .grid,.compact .trend,.compact .chartNote{display:none}
-.compact .empty{padding:10px 0;font-size:13px}
-.compact .status{margin-top:12px}
+.compact .empty{padding:0;font-size:13px}.compact .empty.wait{min-height:72px}
+.compact .status{margin-top:8px}
 @media (pointer:coarse){
  .tabs button,.switch button,.round,.finance .body summary,.chip,.delta,.secondary button,.finance button.metric,.finance .bar,.finance .progress,.steps button,.syncInfo button,.issue{min-height:40px}
  .alone>button{min-height:40px}.delta{margin-top:0}.hero{padding:4px 0 8px}
+ .compact .round,.compact .steppers button{width:40px;height:40px}
+ .compact .tabs button,.compact .switch button{min-height:40px}
  .compact .delta,.compact .secondary button{min-height:32px}.finance .progress{margin-top:2px}.syncInfo button{align-items:center}
  .switch button{min-width:40px}
  .steppers button{width:40px;height:40px}
@@ -611,7 +627,7 @@ details[open]>summary .icon{transform:rotate(180deg)}
  .tabs button,.chip{font-size:12px}.tabs{margin-top:12px}
  .cap{letter-spacing:.8px}.period{flex-wrap:wrap;gap:4px 10px;justify-content:space-between}.when{order:-1;flex:1 0 100%}.pair{gap:8px}.pair>button+button{padding-left:9px}
  .name b{font-size:17px}.brand{width:39px;height:39px}.status{gap:4px}
- .delta{gap:4px;font-size:12px}.compact .delta{flex-wrap:wrap}.issue{font-size:12px}
+ .delta{gap:4px;font-size:12px}.issue{font-size:12px}
 }
 @container (min-width:560px){
  .overview{display:grid;grid-template-columns: .95fr 1.15fr;align-items:center;gap:20px;margin-top:10px}
@@ -636,6 +652,14 @@ const amount = (n,unit,lang) => n==null ? "—" : `${fmt(n,lang,unit==="€"?2:u
 const validDay = d => typeof d==="string" && /^\d{4}-\d{2}-\d{2}$/.test(d)
   && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10)===d;
 // First and last calendar day of the day, week, month or year holding a date.
+// The element that scrolls around the card: the page itself, unless a panel or dialog does.
+const scroller = node => {
+  while ((node=node.assignedSlot || node.parentNode || node.host)) {
+    if (node instanceof Element && node.scrollHeight>node.clientHeight && node!==document.body
+      && /auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
+  }
+  return document.scrollingElement;
+};
 const lastYear = day => `${day.slice(0,4)-1}${day.slice(4)}`;
 const span = (day,tab) => {
   if (tab===0) return [day,day];
@@ -689,7 +713,7 @@ class VeoliaCard extends HTMLElement {
     this.attachShadow({mode:"open"});
     this.shadowRoot.innerHTML=`<style>${css}</style><ha-card></ha-card>`;
     this.root=this.shadowRoot.querySelector("ha-card");
-    this.root.addEventListener("click",event=>this.action(event));
+    this.root.addEventListener("click",event=>this.keep(()=>this.action(event)));
     // Finances stay folded on phones and open on wide cards.
     new ResizeObserver(()=>{
       if (this.ids && this.tab===periods.length && this.wide!==this.isWide()) this.render();
@@ -738,6 +762,31 @@ class VeoliaCard extends HTMLElement {
     if (this.h) this.update();
   }
   getCardSize() { return this.compact?5:14; }
+  // Near the end of a page, a card that gets shorter makes the browser scroll back, and
+  // everything moves under the pointer. Keep the missing height as empty space below the
+  // card, and give it back once the user has scrolled up.
+  keep(change) {
+    const height=this.kept?0:this.getBoundingClientRect?.().height;
+    if (!height) return change();
+    this.kept=true;
+    this.style.minHeight=height+"px";
+    try { return change(); }
+    finally {
+      this.kept=false;
+      this.release();
+    }
+  }
+  release() {
+    const card=this.root.getBoundingClientRect().height;
+    const page=scroller(this);
+    const below=Math.max(0,page.scrollHeight-page.clientHeight-page.scrollTop);
+    // The page cannot scroll back further than its top.
+    const spare=Math.min(this.getBoundingClientRect().height-card-below,page.scrollTop);
+    this.style.minHeight=spare>0?card+spare+"px":"";
+    this.onScroll ||= ()=>this.release();
+    const listen=spare>0?"addEventListener":"removeEventListener";
+    window[listen]("scroll",this.onScroll,{capture:true,passive:true});
+  }
   isWide() { return !this.compact && this.clientWidth>=670; }
   // The layout and folded sections chosen on the card stay in this browser. The key
   // holds the configuration, so an edited card starts again from its own settings.
@@ -768,6 +817,8 @@ class VeoliaCard extends HTMLElement {
     this.snapshot=null;
     this.past=null;
     this.deep=false;
+    this.style.minHeight="";
+    window.removeEventListener("scroll",this.onScroll,{capture:true});
   }
   set hass(value) {
     this.h=value;
@@ -875,7 +926,7 @@ class VeoliaCard extends HTMLElement {
       this.historyError=true;
     }
     if (!this.isConnected || !this.ids) return;
-    if (!this.past) return this.renderChart();
+    if (!this.past) return this.keep(()=>this.renderChart());
     const step=this.root.querySelector(":focus")?.dataset?.step;
     this.render();
     if (step) this.focusStep(step);
@@ -991,12 +1042,12 @@ class VeoliaCard extends HTMLElement {
     const box=this.root.querySelector(".graph");
     if (!box) return;
     const t=this.t;
-    const empty=(text,retry=false)=>{
-      box.innerHTML=`<div class="empty" role="status">${text}${retry?`<button data-action="retry">${t.retry}</button>`:""}</div>`;
+    const empty=(text,retry=false,wait=false)=>{
+      box.innerHTML=`<div class="empty${wait?" wait":""}" role="status">${text}${retry?`<button data-action="retry">${t.retry}</button>`:""}</div>`;
     };
     if (!this.latest) return empty(t.noHistory);
     if (this.historyError) return empty(t.recorderError,true);
-    if (!this.rows) return empty(t.loading);
+    if (!this.rows) return empty(t.loading,false,true);
     const data=this.series();
     if (data.every(p=>p.future)) return empty(t.waitingReading);
     if (!data.some(p=>p.value!=null)) {
@@ -1086,8 +1137,13 @@ class VeoliaCard extends HTMLElement {
     if (!button) {
       const details=event.target.closest("summary")?.parentElement;
       if (details) {
-        this.prefs.open[details.dataset.fold]=!details.open;
-        this.savePrefs();
+        // Fold here rather than after the click, while the height is kept.
+        event.preventDefault();
+        details.open=!details.open;
+        if (details.dataset.fold) {
+          this.prefs.open[details.dataset.fold]=details.open;
+          this.savePrefs();
+        }
       }
     }
     if (!button && event.target.closest(".tip")) {
@@ -1450,7 +1506,8 @@ class VeoliaCard extends HTMLElement {
       percent==null?"":`${fmt(percent,lang)} %`,`${summary}${items?this.timeline(plan,more):more}`,{closedValue:true}):"";
     return `<section class="finance"><section>${next}${full}</section>${this.billing()}</section>`;
   }
-  render() {
+  render() { this.keep(()=>this.draw()); }
+  draw() {
     if (!this.ids) return;
     this.wide=this.isWide();
     const discreet=!!this.cfg.privacy;
@@ -1550,7 +1607,7 @@ class VeoliaCard extends HTMLElement {
           ${notice?`<div class="small" role="status">${notice}</div>`:""}
           ${link(key+(money?"_cost":""),`class="value ${mainText.length>8?"wide":mainText.length>5?"long":""}"`,`${mainText} <span>${unit}</span>`)}
           ${discreet?"":`<div class="secondary">${link(key+(money?"":"_cost"),`title="${money?t.actual:t.cost}"`,other)}</div>`}
-          ${past?`<button class="delta now" data-action="now" title="${t.back}">${t.now}${icon("chevron-right")}</button>`:delta==null?"":`<button class="delta" data-more="${changeKey}"><span class="badge ${delta>0?"warn":"good"}">${delta>0?"↗ +":delta<0?"↘ ":""}${fmt(delta,lang,2)} %</span>${money?t.volume+" · ":""}${t.compare[tab]}</button>`}
+          ${past?`<button class="delta now" data-action="now" title="${t.back}">${compact?t.nowShort:t.now}${icon("chevron-right")}</button>`:delta==null?"":`<button class="delta" data-more="${changeKey}" title="${t.volume} ${t.compare[tab]}"><span class="badge ${delta>0?"warn":"good"}">${delta>0?"↗ +":delta<0?"↘ ":""}${fmt(delta,lang,2)} %</span>${compact?"":(money?t.volume+" · ":"")+t.compare[tab]}</button>`}
         </div>
         ${compact?"":`<div class="gauge">${droplet(level)}${level==null?"":`<div><b>${fmt(level*100,lang)} %</b><small>${tab===0?t.threshold:tab===1?t.prior:t.projected}</small></div>`}</div>`}
       </section>

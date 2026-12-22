@@ -37,6 +37,8 @@ Sur téléphone, la dernière facture, le prix de l’eau et la comparaison annu
 
 Le bouton à côté de l’actualisation passe de la vue complète à la vue compacte, et inversement. La vue compacte garde la période, l’unité, les valeurs et un mini graphique. Elle masque la goutte, la prévision et les détails du compteur, et n’affiche que les alertes actives. Dans Finances, elle résume les prélèvements et la dernière facture.
 
+Quand la carte devient moins haute en bas d’une page, elle garde sa place grâce à un espace vide en dessous, pour que la page ne se décale pas. Cet espace disparaît quand vous remontez.
+
 Dans la vue complète, touchez le titre d’une section pour la replier ou la rouvrir.
 
 La carte retient la vue et les sections repliées dans le navigateur utilisé : chaque appareil garde ses choix. Si vous modifiez la configuration de la carte, elle repart de ses réglages. L’option `compact` fixe la vue de départ.
