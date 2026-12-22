@@ -1,5 +1,15 @@
 # Veolia Compteur Card
 
+## v1.8.0 — Compacte ou complète, d’un toucher
+
+- Un bouton en haut de la carte passe de la vue compacte à la vue complète, et inversement.
+- Les deux vues partagent la même présentation : mêmes boutons, même ligne pour la période et l’unité, mêmes tailles de texte.
+- Le graphique, la prévision, les détails du compteur et les panneaux de l’onglet Finances se replient et se rouvrent en touchant leur titre. Une section repliée garde son chiffre clé, sauf le graphique.
+- La carte retient ces choix dans le navigateur utilisé. Modifier la configuration de la carte la ramène à ses réglages.
+- L’index et le tarif rejoignent les détails du compteur. Dans Finances, la vue compacte n’a plus **Voir les détails** : passez en vue complète.
+
+Fonctionne avec les versions de l’intégration déjà prises en charge. Aucune reconfiguration nécessaire.
+
 ## v1.7.0 — Lecture plus facile
 
 - Une fuite suspectée s’affiche dans un bandeau en haut de la carte, sur tous les onglets, Finances compris.
