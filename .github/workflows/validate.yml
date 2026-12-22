@@ -21,3 +21,18 @@ jobs:
         with:
           node-version: "24"
       - run: node --test tests/card.test.cjs
+  browser:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps --only-shell chromium
+      - run: python tests/browser.py
