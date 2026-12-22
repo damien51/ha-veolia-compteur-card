@@ -9,6 +9,7 @@ const labels = {
     water:"Eau", day:"Jour", week:"Semaine", month:"Mois", year:"Année",
     compare:["vs veille","vs semaine préc.","vs mois préc.","mois comparables"],
     charts:["7 derniers jours","Semaine du relevé","Jours du mois","Mois de l’année"],
+    pastCharts:["Sept jours","Jours de la semaine"], before:"Période précédente", after:"Période suivante", now:"Actuel", back:"Revenir à la période actuelle",
     read:"Relevé", refresh:"Actualiser les relevés",
     waiting:"Actualisation…", sent:"Demande envoyée", failed:"Échec de la synchronisation. Vérifiez la connexion à Veolia.",
     nextSync:"Prochaine synchronisation prévue", lastSync:"Dernière synchronisation réussie",
@@ -84,6 +85,7 @@ const labels = {
     water:"Water", day:"Day", week:"Week", month:"Month", year:"Year",
     compare:["vs prior day","vs prior week","vs prior month","matched months"],
     charts:["Last 7 days","Reading week","Days of the month","Months of the year"],
+    pastCharts:["Seven days","Days of the week"], before:"Previous period", after:"Next period", now:"Current", back:"Back to the current period",
     read:"Reading", refresh:"Refresh readings",
     waiting:"Refreshing…", sent:"Request sent", failed:"Sync failed. Check the connection to Veolia.",
     nextSync:"Next scheduled sync", lastSync:"Last successful sync",
@@ -245,6 +247,8 @@ const paths = {
   "alert-circle-outline":"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 7v6M12 16.5v.1",
   "help-circle-outline":"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 10a3 3 0 1 1 4 2.8q-1 .4-1 1.5M12 17v.1",
   "chevron-down":"M6 9l6 6 6-6",
+  "chevron-left":"M15 6l-6 6 6 6",
+  "chevron-right":"M9 6l6 6-6 6",
   calendar:"M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15h.1m4 0h.1m4 0h.1",
 };
 const icon = name => `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
@@ -482,7 +486,11 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 .hero{position:relative;padding:16px 0 19px;min-height:174px;gap:0}
 .stream{position:absolute;inset:0 -10%;width:120%;height:100%;pointer-events:none;color:var(--sky);opacity:.2;z-index:-1}
 .reading{min-width:0;flex:1;position:relative}
-.reading .when{color:var(--muted);font-weight:600;font-size:13px}
+.reading .when{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:30px;color:var(--muted);font-weight:600;font-size:13px}
+.steppers{display:flex;gap:4px}
+.steppers button{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.steppers .icon{width:16px;height:16px}
+.when .now{color:var(--accent);font-size:12px;min-height:30px}
 .value{font-size:clamp(38px,13cqw,61px);letter-spacing:-.065em;font-weight:650;line-height:1.16;white-space:nowrap;margin:5px 0}
 .value.wide{font-size:clamp(23px,8cqw,44px)}
 .value.long{font-size:clamp(28px,10cqw,52px)}
@@ -555,6 +563,7 @@ details[open]>summary .icon{transform:rotate(180deg)}
 @media (pointer:coarse){
  .tabs button,.switch button,.refresh,.finance summary,.meter summary{min-height:40px}
  .switch button{min-width:40px}
+ .steppers button{width:40px;height:40px}.when .now{min-height:40px}
  .chart>.row{flex-wrap:wrap}
  .plot{touch-action:pan-y pinch-zoom}
 }
@@ -581,6 +590,17 @@ const fmt = (n,lang,precision=0) => n==null ? "—" : n.toLocaleString(lang,{min
 const amount = (n,unit,lang) => n==null ? "—" : `${fmt(n,lang,unit==="€"?2:unit==="m³"?3:0)} ${unit}`;
 const validDay = d => typeof d==="string" && /^\d{4}-\d{2}-\d{2}$/.test(d)
   && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10)===d;
+// First and last calendar day of the day, week, month or year holding a date.
+const span = (day,tab) => {
+  if (tab===0) return [day,day];
+  if (tab===1) {
+    const monday=shift(day,-((new Date(day+"T12:00:00Z").getUTCDay()+6)%7));
+    return [monday,shift(monday,6)];
+  }
+  if (tab===3) return [day.slice(0,4)+"-01-01",day.slice(0,4)+"-12-31"];
+  const last=new Date(Date.UTC(+day.slice(0,4),+day.slice(5,7),0)).getUTCDate();
+  return [day.slice(0,7)+"-01",`${day.slice(0,7)}-${last}`];
+};
 const shortDate = (d,lang) => validDay(d)?when(d,lang,{day:"numeric",month:"short",year:"numeric"}):"—";
 const billedVolume = (v,lang) => v==null?"—":`${v.toLocaleString(lang,{maximumFractionDigits:3})} m³`;
 const unitPrice = (n,lang) => n==null ? "—" : `${fmt(n,lang,4)} €/m³`;
@@ -656,6 +676,7 @@ class VeoliaCard extends HTMLElement {
     if (reset) {
       this.tab=Math.max(0,tabs.indexOf(config.period));
       this.restoreFinance=false;
+      this.past=null;
     }
     if (reset || this.cfg.unit!==config.unit) this.unit=units.includes(config.unit)?config.unit:null;
     this.cfg={...config};
@@ -673,6 +694,8 @@ class VeoliaCard extends HTMLElement {
     this.busy=false;
     this.refreshToken=null;
     this.snapshot=null;
+    this.past=null;
+    this.deep=false;
   }
   set hass(value) {
     this.h=value;
@@ -688,7 +711,9 @@ class VeoliaCard extends HTMLElement {
     this.today=this.calendar.format(Date.now());
     const dark=this.cfg.theme==="dark" || (this.cfg.theme!=="light" && (h.themes?.darkMode ?? matchMedia("(prefers-color-scheme:dark)").matches));
     this.groups=meters(h,this.meterCache ||= {});
-    this.sub=String(this.cfg.meter || (this.groups.size===1?[...this.groups.keys()][0]:""));
+    const sub=String(this.cfg.meter || (this.groups.size===1?[...this.groups.keys()][0]:""));
+    if (this.sub!==sub) this.past=null;
+    this.sub=sub;
     const ids=this.groups.get(this.sub);
     if (this.ids?.refresh!==ids?.refresh) {
       this.busy=false;
@@ -742,15 +767,19 @@ class VeoliaCard extends HTMLElement {
     const sub=this.sub, sync=this.state("last_sync");
     const prices=this.cfg.privacy ? ["private"] :
       [this.state("water_price"),this.state("yearly_cost"),this.state("monthly_cost")];
-    const key=[sub,this.latest,sync,this.zone,...prices].join("|");
+    const source=[sub,this.latest,sync,this.zone,...prices].join("|");
+    const key=source+(this.deep?"|all":"");
     if (this.request===key) return;
     this.request=key;
     this.historyError=false;
-    this.rows=null;
+    // Going back in time only adds older days: keep the current ones on screen.
+    if (this.source!==source) this.rows=null;
+    this.source=source;
     const water=`veolia_compteur:eau_${sub}`,cost=`veolia_compteur:cout_${sub}`;
     const sources=this.cfg.privacy?[water]:[water,cost];
     // Include a day on either side. Group by HA's calendar, not the browser timezone.
-    const start=shift(this.latest.slice(0,4)+"-01-01",-15);
+    // Older years are only read once the user goes back in time.
+    const start=this.deep?"2000-01-01":shift(this.latest.slice(0,4)+"-01-01",-15);
     try {
       const data=await this.h.callWS({
         type:"recorder/statistics_during_period",statistic_ids:sources,
@@ -773,10 +802,52 @@ class VeoliaCard extends HTMLElement {
       if (this.request!==key) return;
       this.historyError=true;
     }
-    if (this.isConnected && this.ids) this.renderChart();
+    if (!this.isConnected || !this.ids) return;
+    if (!this.past) return this.renderChart();
+    const step=this.root.querySelector(":focus")?.dataset?.step;
+    this.render();
+    if (step) this.focusStep(step);
+  }
+  // The period on screen: the latest reading or today's calendar, unless in the past.
+  reference() { return this.past || (this.tab>1?this.today:this.latest); }
+  firstDay() {
+    let first=null;
+    for (const [day,row] of this.rows || []) if (row.L!=null && (!first || day<first)) first=day;
+    return first;
+  }
+  canGoBack() {
+    if (!this.latest) return false;
+    if (!this.deep || !this.rows || this.request!==this.source+"|all") return true;
+    const first=this.firstDay();
+    return !!first && span(this.reference(),this.tab)[0]>first;
+  }
+  step(direction) {
+    const [start,end]=span(this.reference(),this.tab);
+    const day=direction<0?shift(start,-1):shift(end,1);
+    this.past=day<span(this.tab>1?this.today:this.latest,this.tab)[0]?day:null;
+    if (this.past) this.deep=true;
+  }
+  focusStep(step) {
+    const find=s=>this.root.querySelector(`[data-step="${s}"]:not(:disabled)`);
+    (find(step) || find("-1") || find("1"))?.focus();
+  }
+  // Past periods have no sensor. Add up the daily statistics behind the chart.
+  pastTotal() {
+    if (!this.rows) return {volume:null,cost:null,missing:0};
+    const [start,end]=span(this.past,this.tab),first=this.firstDay();
+    let litres=0,cost=null,days=0,expected=0;
+    for (let day=first>start?first:start;first && day<=end && day<=this.latest;day=shift(day,1)) {
+      const row=this.rows.get(day);
+      expected++;
+      if (row?.L!=null) {litres+=row.L;days++;}
+      if (row?.["€"]!=null) cost=(cost ?? 0)+row["€"];
+    }
+    return {volume:days?litres/1000:null,cost:days?cost:null,missing:expected-days};
   }
   series() {
-    const d=this.latest, lang=this.lang, u=this.chosen;
+    const d=this.latest, lang=this.lang, u=this.chosen, ref=this.reference();
+    // In the past, nothing is missing before the first day ever recorded.
+    const first=this.past?this.firstDay():null;
     const gaps=this.ids?this.attr("history_gaps","dates"):null;
     const missing=new Set(Array.isArray(gaps)?gaps.filter(validDay):[]);
     const incomplete=day=>u==="€" && this.rows.get(day)?.L==null;
@@ -785,22 +856,23 @@ class VeoliaCard extends HTMLElement {
       return v==null?null:u==="m³"?v/1000:v;
     };
     if (this.tab===3) {
-      const year=this.today.slice(0,4);
+      const year=ref.slice(0,4);
       return Array.from({length:12},(_,i)=>{
         const start=`${year}-${pad(i+1)}-01`;
         let total=0,days=0,expected=0,partial=false;
         for (let date=start;date<=d && date.slice(0,7)===start.slice(0,7);date=shift(date,1)) {
+          if (first && date<first) continue;
           expected++;
           const v=read(date);
           if (v!=null) {total+=v;days++;partial ||= incomplete(date);}
         }
-        return {value:days?total:null,partial:partial || days<expected,future:start>d,
+        return {value:days?total:null,partial:partial || days<expected,future:start>d || !!first && start.slice(0,7)<first.slice(0,7),
           label:when(start,lang,{month:"narrow"}),name:when(start,lang,{month:"long"})};
       });
     }
-    const mon=shift(d,-((new Date(d+"T12:00:00Z").getUTCDay()+6)%7));
-    const start=this.tab===0?shift(d,-6):this.tab===1?mon:this.today.slice(0,7)+"-01";
-    const count=this.tab===2?new Date(Date.UTC(+start.slice(0,4),+start.slice(5,7),0)).getUTCDate():7;
+    const [from,to]=span(ref,this.tab);
+    const start=this.tab===0?shift(ref,-6):from;
+    const count=this.tab===2?+to.slice(-2):7;
     return Array.from({length:count},(_,i)=>{
       const date=shift(start,i);
       const label=this.tab===1?when(date,lang,{weekday:"short"}).replace(".",""):
@@ -811,7 +883,7 @@ class VeoliaCard extends HTMLElement {
       return {value,previous:priorDay?read(priorDay):null,
         previousPartial:priorDay && incomplete(priorDay),
         partial,fixedOnly:partial && missing.has(date),
-        label,name:when(date,lang,{day:"numeric",month:"short"}),future:date>d};
+        label,name:when(date,lang,{day:"numeric",month:"short"}),future:date>d || !!first && date<first};
     });
   }
   renderChart() {
@@ -836,7 +908,7 @@ class VeoliaCard extends HTMLElement {
     const legend=[missing?`${missingLabel} · ${missing}`:"",partial?`${t.partialBars} · ${partial}`:""]
       .filter(Boolean).map(text=>`<span class="gapKey">${text}</span>`).join("");
     const peak=Math.max(0.001,...data.flatMap(p=>[p.value||0,p.previous||0]));
-    const last=data.findLastIndex(p=>p.value!=null);
+    const last=this.past && this.tab?-1:data.findLastIndex(p=>p.value!=null);
     const compare=this.tab===1 && data.some(p=>p.previous!=null);
     const curve=compare?data.map((p,i)=>{
       if (p.previous==null) return "";
@@ -880,7 +952,7 @@ class VeoliaCard extends HTMLElement {
   action(event) {
     const button=event.target.closest("button");
     if (!button || button.disabled) { this.clearTip(); return; }
-    const {action,point,more,period,unit,due}=button.dataset;
+    const {action,point,more,period,unit,due,step}=button.dataset;
     if (due!=null) {
       const current=this.root.querySelector(".steps [aria-pressed=true]");
       current?.setAttribute("aria-pressed","false");
@@ -896,14 +968,21 @@ class VeoliaCard extends HTMLElement {
       return;
     }
     if (action==="refresh") return this.refresh();
-    if (action==="retry") this.request=null;
+    if (action==="retry") this.request=this.source=null;
+    else if (step!=null) this.step(+step);
+    else if (action==="now") this.past=null;
     else if (period!=null) {
       this.tab=+period;
       this.restoreFinance=false;
+      this.past=null;
     }
     else if (unit!=null) this.unit=units[+unit];
     else return;
     this.render();
+    if (step!=null || action==="now") {
+      if (event.detail===0) this.focusStep(step ?? "-1");
+      return;
+    }
     if (event.detail===0) this.root.querySelector(period!=null?`[data-period="${period}"]`:`[data-unit="${unit}"]`)?.focus();
   }
   syncTime(value,exact=false) {
@@ -1246,19 +1325,22 @@ class VeoliaCard extends HTMLElement {
       this.root.innerHTML=header+(states.every(v=>v==="unavailable")?`<div class="empty">${t.offline}</div>`:this.finances());
       return;
     }
+    if (this.cfg.compact) this.past=null;
+    const past=this.past, total=past?this.pastTotal():null;
     const wasOpen=this.root.querySelector("details.meter")?.open;
     const key=keys[tab];
     const isYear=tab===3, money=unit==="€";
-    const volume=this.num(key), cost=discreet?null:this.num(key+"_cost");
+    const volume=past?asVolume(total.volume,tab?"m³":"L"):this.num(key);
+    const cost=discreet?null:past?total.cost:this.num(key+"_cost");
     const m3=volume==null?null:tab?volume:volume/1000;
     const main=money?cost:asVolume(m3,unit);
     const mainText=main==null?"—":fmt(main,lang,money?2:unit==="L"?0:3);
     const other=money?amount(volume,tab?"m³":"L",lang):amount(cost,"€",lang);
     const changeKey=["day_change","weekly_change","monthly_change","year_change"][tab];
-    const delta=this.num(changeKey);
+    const delta=past?null:this.num(changeKey);
     const base=isYear?"yearly":"monthly", prediction=isYear?"forecast_year":"forecast_month";
     const ratio=ratioOf(this.num(base),this.num(prediction));
-    const level=tab===0?ratioOf(volume,number(this.attr("high_usage","seuil_l"))):
+    const level=past?null:tab===0?ratioOf(volume,number(this.attr("high_usage","seuil_l"))):
       tab===1?ratioOf(volume,this.num("previous_week")):ratio;
     const missing=this.attr("yearly","mois_manquants") ?? this.attr("yearly_cost","mois_manquants");
     const gaps=isYear && this.periodCurrent("yearly") && Array.isArray(missing)
@@ -1266,10 +1348,16 @@ class VeoliaCard extends HTMLElement {
     const pending=tab>=2 && volume==null && (!this.periodCurrent(key) ||
       (isYear?gaps.length===1 && gaps[0]===+this.today.slice(5,7) && !latest?.startsWith(this.today.slice(0,7)):
         this.state(key)==="unknown"));
-    const notice=pending?t.pendingTotal:gaps.length?
+    const notice=past?(total.missing?t.gapLabel(total.missing):""):pending?t.pendingTotal:gaps.length?
       t.missingTotals+" · "+gaps.map(m=>when(this.today.slice(0,4)+"-"+pad(m)+"-01",lang,{month:"short"})).join(", "):"";
     const diffKey=isYear?"year_delta":"month_delta", diff=this.num(diffKey);
-    const periodText=[
+    const [from,to]=past?span(past,tab):[];
+    const year=past && past.slice(0,4)!==this.today.slice(0,4)?"numeric":undefined;
+    const periodText=past?[
+      when(past,lang,{day:"numeric",month:"long",year}),
+      `${when(from,lang,{day:"numeric",month:"short"})} – ${when(to,lang,{day:"numeric",month:"short",year})}`,
+      when(past,lang,{month:"long",year:"numeric"}),past.slice(0,4),
+    ][tab]:[
       when(latest,lang,{day:"numeric",month:"long"}),
       latest?`${when(shift(latest,-((new Date(latest+"T12:00:00Z").getUTCDay()+6)%7)),lang,{day:"numeric",month:"short"})} – ${whenRead}`:"—",
       when(this.today,lang,{month:"long",year:"numeric"}),this.today.slice(0,4),
@@ -1278,6 +1366,11 @@ class VeoliaCard extends HTMLElement {
     const summary=(k,text,style)=>`<button class="${style}" data-more="${k}${money?"_cost":""}">
       <span class="small">${text}</span><strong>${amount(this.num(money?k+"_cost":k),money?"€":"m³",lang)}</strong>
       ${discreet?"":`<small>${amount(this.num(money?k:k+"_cost"),money?"m³":"€",lang)}</small>`}</button>`;
+    const arrow=(step,label,name,enabled)=>`<button data-step="${step}" title="${label}" aria-label="${label}" ${enabled?"":"disabled"}>${icon(name)}</button>`;
+    const steppers=this.cfg.compact || !latest?"":`<span class="steppers">${arrow(-1,t.before,"chevron-left",this.canGoBack())}${arrow(1,t.after,"chevron-right",!!past)}</span>
+      ${past?`<button class="now" data-action="now" title="${t.back}" aria-label="${t.now} : ${t.back}">${t.now}</button>`:""}`;
+    // A sensor only knows the current period, so past values do not open one.
+    const link=(entity,attrs,content)=>past?`<div ${attrs}>${content}</div>`:`<button data-more="${entity}" ${attrs}>${content}</button>`;
     this.root.innerHTML=header+`
       <div class="overview">
       <section class="hero row">
@@ -1285,17 +1378,17 @@ class VeoliaCard extends HTMLElement {
           ${Array.from({length:12},(_,i)=>`<path d="M0 ${152+i*2} C190 ${178-i*5},245 ${36+i*11},400 ${94-i*6}" stroke="currentColor" fill="none" stroke-width=".6"/>`).join("")}
         </svg>
         <div class="reading">
-          <div class="when">${periodText}</div>
+          <div class="when"><span>${periodText}</span>${steppers}</div>
           ${notice?`<div class="small" role="status">${notice}</div>`:""}
-          <button data-more="${key}${money?"_cost":""}" class="value ${mainText.length>8?"wide":mainText.length>5?"long":""}">${mainText} <span>${unit}</span></button>
-          ${discreet?"":`<div class="secondary"><button data-more="${key}${money?"":"_cost"}" title="${money?t.actual:t.cost}">${other}</button></div>`}
+          ${link(key+(money?"_cost":""),`class="value ${mainText.length>8?"wide":mainText.length>5?"long":""}"`,`${mainText} <span>${unit}</span>`)}
+          ${discreet?"":`<div class="secondary">${link(key+(money?"":"_cost"),`title="${money?t.actual:t.cost}"`,other)}</div>`}
           ${delta==null?"":`<button class="delta" data-more="${changeKey}"><span class="badge ${delta>0?"warn":"good"}">${delta>0?"↗ +":delta<0?"↘ ":""}${fmt(delta,lang,2)} %</span>${money?t.volume+" · ":""}${t.compare[tab]}</button>`}
         </div>
         <div class="gauge">${droplet(level)}${level==null?"":`<div><b>${fmt(level*100,lang)} %</b><small>${tab===0?t.threshold:tab===1?t.prior:t.projected}</small></div>`}</div>
       </section>
-      ${this.cfg.compact?"":`<section class="chart"><div class="row"><strong>${t.charts[tab]}</strong>${unitBar}</div><div class="graph"></div></section>`}
+      ${this.cfg.compact?"":`<section class="chart"><div class="row"><strong>${(past && t.pastCharts[tab]) || t.charts[tab]}</strong>${unitBar}</div><div class="graph"></div></section>`}
       </div>
-      ${this.cfg.compact?"":`<section class="summary"><div class="pair">
+      ${this.cfg.compact || past?"":`<section class="summary"><div class="pair">
         ${summary(base,isYear?t.annual:t.current,"actual")}
         ${summary(prediction,t.forecast,"estimate")}</div>
         ${ratio==null?"":`<div class="track" title="${fmt(ratio*100,lang)} % ${t.projected}"><i style="width:${Math.min(100,ratio*100)}%"></i></div>`}
