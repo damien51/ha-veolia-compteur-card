@@ -929,7 +929,7 @@ test("layout and folded sections are remembered for one configuration only",()=>
   try {
     const c=finances();
     const tap=dataset=>c.action({detail:1,target:{closest:()=>({dataset})}});
-    const fold=(key,open)=>c.action({target:{closest:s=>s==="summary"?{parentElement:{dataset:{fold:key},open}}:null}});
+    const fold=(key,open)=>c.action({preventDefault(){},target:{closest:s=>s==="summary"?{parentElement:{dataset:{fold:key},open}}:null}});
     c.setConfig({...c.cfg,period:"day"});
     assert.match(c.root.innerHTML,/data-fold="fold-chart" open/);
     fold("fold-chart",true);

@@ -115,10 +115,30 @@ with sync_playwright() as pw:
             expect(card.locator(".plot")).to_be_visible()
             page.evaluate("document.querySelector('veolia-compteur-card').setConfig({compact:true,period:'day',theme:'home-assistant'})")
             expect(card.locator(".col")).to_have_count(7)
-            assert card.bounding_box()["height"] < 340
+            assert card.locator("ha-card").bounding_box()["height"] < 270
             page.set_viewport_size({"width": 1100, "height": 920})
             page.evaluate("document.querySelector('veolia-compteur-card').setConfig({theme:'light',period:'finances'})")
             expect(card.locator(".fold-billing")).to_have_attribute("open", "")
+        # At the end of a long page, a shorter card must not make the page scroll back.
+        page.evaluate("""() => {
+          const card = document.querySelector('veolia-compteur-card'), before = document.createElement('div');
+          before.style.height = '1500px';
+          card.before(before);
+          card.setConfig({period:'day',theme:'light'});
+        }""")
+        expect(card.locator(".col")).to_have_count(7)
+        press = lambda s: card.locator(s).first.tap() if mobile else card.locator(s).first.click()
+        for selector in ('[data-period="1"]', '[data-step="-1"]', '[data-period="2"]', '[data-period="4"]',
+                         '[data-period="0"]', ".fold-chart > summary", '[data-action="layout"]'):
+            page.evaluate("scrollTo(0, document.documentElement.scrollHeight)")
+            card.locator(selector).first.scroll_into_view_if_needed()
+            top = card.bounding_box()["y"]
+            press(selector)
+            page.wait_for_timeout(60)
+            assert abs(card.bounding_box()["y"] - top) < 1.5, selector
+        assert card.evaluate("c => c.style.minHeight") != ""
+        page.evaluate("scrollTo(0, 0)")
+        page.wait_for_function("document.querySelector('veolia-compteur-card').style.minHeight === ''")
         assert card.evaluate("c => [...c.root.querySelectorAll('.tabs,.period,.chart,.annual,.billing')].every(el => el.scrollWidth <= el.clientWidth + 1)")
         assert not errors, errors
         print("OK", "mobile" if mobile else "desktop")
