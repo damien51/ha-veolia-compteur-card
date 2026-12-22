@@ -230,6 +230,19 @@ test("annual totals are compared separately; missing records, credits and zero b
   assert.doesNotMatch(zero.root.innerHTML,/Pourquoi ces tirets/);
 });
 
+test("ignored invoices are announced in both languages, only with a valid count",()=>{
+  const show=(ignored_invoices,lang)=>finances({invoiced_year:"unknown",invoiced_previous_year:80},undefined,lang,
+    {invoiced_year:{reliability:"unavailable",reason:"ignored_invoice",ignored_invoices}}).root.innerHTML;
+  assert.match(show(1,"fr"),/1 facture illisible ou en double est ignorée\. Les montants/);
+  assert.match(show(3,"fr"),/3 factures illisibles ou en double sont ignorées\. Les montants/);
+  assert.match(show(1,"en"),/1 unreadable or duplicate invoice is ignored\. Amounts that may depend on it/);
+  assert.match(show(3,"en"),/3 unreadable or duplicate invoices are ignored\. Amounts that may depend on them/);
+  assert.match(show(1,"fr"),/80,00\s€/);
+  for (const value of [undefined,null,0,-1,1.5,"2","<img>",Infinity]) {
+    assert.doesNotMatch(show(value,"fr"),/class="note ignored"|<img>|undefined/,String(value));
+  }
+});
+
 test("a temporary outage hides stale amounts, then restores Finances unless another tab was chosen",()=>{
   const c=finances();
   const up=c.h,states={...up.states};
@@ -359,6 +372,7 @@ test("all enum states and annual reasons have distinct FR and EN labels",()=>{
   const reasons={
     no_data:["Aucune période disponible","No periods available"],
     unmatched:["Facture ou période sans correspondance","Unmatched invoice or period"],
+    ignored_invoice:["Facture ignorée, résultats incomplets","Ignored invoice, incomplete results"],
     ambiguous:["Correspondances multiples ou périodes qui se chevauchent","Multiple matches or overlapping periods"],
     invalid_dates:["Dates incohérentes ou futures","Inconsistent or future dates"],
     non_positive:["Avoir, montant nul ou volume nul","Credit, zero amount or zero volume"],

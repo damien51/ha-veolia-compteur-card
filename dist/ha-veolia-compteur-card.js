@@ -46,6 +46,7 @@ const labels = {
     usual:"Mensualité habituelle", noNext:"Aucun prélèvement prévu", tomorrow:"Demain",
     remaining:n=>`Dans ${n} jours`, paidOf:(a,b)=>`${a} payés sur ${b}`,
     pending:"Sans confirmation", nextMark:"Prochain", billedIndex:"Dernier index facturé",
+    ignored:n=>`${n===1?"1 facture illisible ou en double est ignorée":`${n} factures illisibles ou en double sont ignorées`}. Les montants qui peuvent en dépendre restent inconnus.`,
     details:"Voir les détails", offline:"Données financières indisponibles pour le moment.",
     compareHelp:"Pourquoi ces tirets ?", priceHelp:"Prix moyen, frais fixes inclus, distinct du tarif configuré.",
     volumeHelp:"L’écart de volume exige une période datée et des relevés complets.",
@@ -66,6 +67,7 @@ const labels = {
     },
     annualReason:{
       no_data:"Aucune période disponible", unmatched:"Facture ou période sans correspondance",
+      ignored_invoice:"Facture ignorée, résultats incomplets",
       ambiguous:"Correspondances multiples ou périodes qui se chevauchent",
       invalid_dates:"Dates incohérentes ou futures", non_positive:"Avoir, montant nul ou volume nul",
       missing_average:"Une moyenne annuelle manque", missing_totals:"Totaux annuels manquants ou inutilisables",
@@ -119,6 +121,7 @@ const labels = {
     usual:"Usual instalment", noNext:"No upcoming payment", tomorrow:"Tomorrow",
     remaining:n=>`In ${n} days`, paidOf:(a,b)=>`${a} paid out of ${b}`,
     pending:"Not confirmed", nextMark:"Next", billedIndex:"Last billed index",
+    ignored:n=>`${n===1?"1 unreadable or duplicate invoice is ignored":`${n} unreadable or duplicate invoices are ignored`}. Amounts that may depend on ${n===1?"it":"them"} stay unknown.`,
     details:"Show details", offline:"Financial data is temporarily unavailable.",
     compareHelp:"Why are some values missing?", priceHelp:"Average includes fixed charges, not the configured rate.",
     volumeHelp:"Volume comparison needs a dated period and complete readings.",
@@ -139,6 +142,7 @@ const labels = {
     },
     annualReason:{
       no_data:"No periods available", unmatched:"Unmatched invoice or period",
+      ignored_invoice:"Ignored invoice, incomplete results",
       ambiguous:"Multiple matches or overlapping periods",
       invalid_dates:"Inconsistent or future dates", non_positive:"Credit, zero amount or zero volume",
       missing_average:"Missing annual average", missing_totals:"Missing or unusable annual totals",
@@ -1167,12 +1171,15 @@ class VeoliaCard extends HTMLElement {
     const start=this.state("billed_start"),end=this.state("billed_end");
     const range=validDay(start) && validDay(end)?`${shortDate(start,lang)} – ${shortDate(end,lang)}`:"";
     const price=this.num("invoice_price"),delta=this.num("invoice_delta"),volume=this.num("billed_volume_delta");
+    // Absent when every invoice is usable, and with older integrations.
+    const ignored=this.attr("invoiced_year","ignored_invoices");
     const help=[volume==null?t.volumeHelp:"",price==null?t.billHelp:"",delta==null?t.costHelp:""].filter(Boolean);
     return `<section>
       <div class="panel billing">
         <button class="invoice" data-more="invoice_amount"><span class="cap">${t.invoice}</span>
           <span class="row"><strong>${amount(this.num("invoice_amount"),"€",lang)}</strong>
             <small>${shortDate(this.state("invoice_date"),lang)}</small></span></button>
+        ${Number.isInteger(ignored) && ignored>0?`<small class="note ignored">${t.ignored(ignored)}</small>`:""}
         ${this.financeLine("billed_volume",t.billed,billedVolume(this.num("billed_volume"),lang),range)}
         ${this.financeLine("billed_index",t.billedIndex,billedVolume(this.num("billed_index"),lang))}
         ${this.financeLine("billed_volume_delta",t.comparison,billedVolume(volume,lang))}

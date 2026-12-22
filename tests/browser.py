@@ -27,10 +27,11 @@ with sync_playwright() as pw:
           for (const [key,suffix,state] of [
             ['daily','derniere_consommation_journaliere_publiee','120'],
             ['index','index_du_compteur','10'],
-            ['invoice_amount','derniere_facture_ttc','89.12']]) {
+            ['invoice_amount','derniere_facture_ttc','89.12'],
+            ['invoiced_year','montant_facture_cette_annee','unknown']]) {
             const id = 'sensor.veolia_compteur_90001_'+suffix;
             hass.entities[id] = {device_id:'meter',translation_key:key};
-            hass.states[id] = {state,attributes:{date_releve:'2026-06-14'}};
+            hass.states[id] = {state,attributes:key==='invoiced_year'?{ignored_invoices:2}:{date_releve:'2026-06-14'}};
           }
           card.setConfig({theme:mobile?'dark':'light',privacy:mobile});
           document.body.append(card);
@@ -59,6 +60,7 @@ with sync_playwright() as pw:
             expect(tip).to_be_hidden()
             card.locator('[data-period="4"]').click()
             expect(card.locator(".invoice")).to_contain_text("89,12")
+            expect(card.locator(".ignored")).to_contain_text("2 factures")
             assert card.locator(".annual").bounding_box()["width"] > 850
         assert card.evaluate("c => [...c.root.querySelectorAll('.tabs,.chart,.annual,.invoice')].every(el => el.scrollWidth <= el.clientWidth + 1)")
         assert not errors, errors
