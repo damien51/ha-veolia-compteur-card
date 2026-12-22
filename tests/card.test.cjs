@@ -713,6 +713,27 @@ test("a pending refresh cannot overwrite the next meter's feedback",async()=>{
   assert.equal(c.busy,false);
 });
 
+test("chart has a round scale, daily values and an average of complete bars",async()=>{
+  const {c,settled}=browsing(0,daysFrom("2025-11-20",207,[330,1.5]));
+  const box={querySelector:()=>({addEventListener(){}})};
+  await settled();
+  c.root.querySelector=selector=>selector===".graph"?box:null;
+  const draw=tab=>{c.tab=tab;c.renderChart();return box.innerHTML;};
+  c.chosen="L";
+  assert.match(draw(0),/<span>400<\/span><span>200<\/span><span>0<\/span>/);
+  assert.equal(box.innerHTML.match(/<em>330<\/em>/g).length,7);
+  assert.match(box.innerHTML,/Moyenne 330\sL/);
+  // The dashed line already gives the reference for a week.
+  assert.doesNotMatch(draw(1),/Moyenne/);
+  c.chosen="m³";
+  assert.doesNotMatch(draw(2),/<em>/);
+  // June is still running: January to May only.
+  assert.match(draw(3),/Moyenne 9,966\sm³/);
+  c.past="2025-12-31";
+  // One complete month is not an average.
+  assert.doesNotMatch(draw(3),/Moyenne/);
+});
+
 test("chart distinguishes missing volume, actual zero, partial cost and dates after the reading",()=>{
   const c=refreshCard();
   c.latest="2026-06-10";
@@ -834,7 +855,7 @@ test("past days, weeks and years use whole calendar periods and return to the pr
   }
 });
 
-test("past periods never show costs in privacy mode and are absent from the compact card",async()=>{
+test("past periods never show costs in privacy mode, compact card included",async()=>{
   const {c,press,requests,settled}=browsing(2,daysFrom("2026-01-01",165,[100,0.5]),"en");
   c.setConfig({...c.cfg,period:"month",privacy:true});
   press({step:"-1"});
@@ -843,6 +864,72 @@ test("past periods never show costs in privacy mode and are absent from the comp
   assert.doesNotMatch(c.root.innerHTML,/€/);
   assert.deepEqual(Array.from(requests.at(-1).statistic_ids),["veolia_compteur:eau_100"]);
   c.setConfig({...c.cfg,compact:true});
+  assert.match(c.root.innerHTML,/May 2026/);
+  assert.match(c.root.innerHTML,/data-step="-1"/);
+  assert.doesNotMatch(c.root.innerHTML,/€/);
+  press({action:"now"});
   assert.equal(c.past,null);
-  assert.doesNotMatch(c.root.innerHTML,/data-step/);
+});
+
+test("a suspected leak opens every tab and layout, and only then",()=>{
+  for (const compact of [false,true]) {
+    for (const period of ["day","week","month","year","finances"]) {
+      const c=finances({suspected_leak:"on"});
+      c.setConfig({...c.cfg,compact,period});
+      assert.equal(c.root.innerHTML.match(/data-more="suspected_leak"/g).length,1);
+      assert.match(c.root.innerHTML,/class="alarm"[^]*Fuite suspectée[^]*Vérifiez robinets/);
+      const calm=finances({suspected_leak:"off"});
+      calm.setConfig({...calm.cfg,compact,period});
+      assert.doesNotMatch(calm.root.innerHTML,/class="alarm"/);
+    }
+  }
+  assert.match(finances({suspected_leak:"on"},undefined,"en").root.innerHTML,/Suspected leak[^]*Check taps/);
+});
+
+test("compact layout shows only active alerts and leaves out the meter details",()=>{
+  const c=finances({suspected_leak:"off",high_usage:"off"});
+  c.setConfig({...c.cfg,compact:true,period:"day"});
+  assert.doesNotMatch(c.root.innerHTML,/class="(status|drop|gauge|foot|meter|summary)"/);
+  assert.match(c.root.innerHTML,/class="graph"/);
+  const high=finances({suspected_leak:"off",high_usage:"on"});
+  high.setConfig({...high.cfg,compact:true,period:"day"});
+  assert.match(high.root.innerHTML,/class="chip bad" data-more="high_usage"/);
+});
+
+test("month and year show their total once, next to the forecast",()=>{
+  const c=finances({monthly:7,yearly:70,forecast_month:9,forecast_year:90});
+  for (const [period,total,text] of [["month","7,000","Prévision fin de mois"],["year","70,000","Prévision fin d’année"]]) {
+    c.setConfig({...c.cfg,period});
+    assert.equal(c.root.innerHTML.split(total).length-1,1);
+    assert.match(c.root.innerHTML,new RegExp(text));
+  }
+  c.setConfig({...c.cfg,period:"day"});
+  assert.match(c.root.innerHTML,/Ce mois[^]*7,000\sm³/);
+});
+
+test("finances fold on narrow cards and stay open on wide ones without losing a value",()=>{
+  const fields={plan_total:20,plan_paid:10,plan_end:"2026-07-14",invoiced_year:5,last_payment:10,last_payment_date:"2026-06-01"};
+  const plan=[{date:"2026-06-01",amount:10,status:"paid"},{date:"2026-07-14",amount:10,status:"upcoming"}];
+  const c=finances(fields,plan,"fr",{invoiced_year:{ignored_invoices:2}});
+  const keys=()=>[...new Set(c.root.innerHTML.match(/data-more="\w+"/g))].sort();
+  const narrow=keys();
+  assert.match(c.root.innerHTML,/fold billing"><small class="note ignored">/);
+  assert.match(c.root.innerHTML,/fold-billing" ><summary><span>Dernière facture TTC<\/span><b>90,00\s€/);
+  assert.match(c.root.innerHTML,/<details class="schedule" >[^]*Fin du plan/);
+  c.clientWidth=900;
+  c.render();
+  assert.doesNotMatch(c.root.innerHTML,/fold/);
+  assert.match(c.root.innerHTML,/class="note ignored"/);
+  assert.deepEqual(keys(),narrow);
+  c.setConfig({...c.cfg,compact:true});
+  assert.match(c.root.innerHTML,/fold-billing/);
+});
+
+test("the Home Assistant look is a choice and the current look stays the default",()=>{
+  const c=finances();
+  for (const [theme,expected] of [["auto","light"],["dark","dark"],["home-assistant","dark native"]]) {
+    c.h={...c.h,themes:{darkMode:theme==="home-assistant"}};
+    c.setConfig({...c.cfg,theme});
+    assert.equal(c.root.className,expected);
+  }
 });
