@@ -1,5 +1,16 @@
 # Veolia Compteur Card
 
+## v1.7.0 — Lecture plus facile
+
+- Une fuite suspectée s’affiche dans un bandeau en haut de la carte, sur tous les onglets, Finances compris.
+- Le graphique est plus haut et gagne une échelle. Les vues Jour et Semaine affichent la valeur de chaque barre, les vues Jour, Mois et Année la moyenne.
+- Sur téléphone, les panneaux de l’onglet Finances se replient et montrent leur chiffre clé. Touchez-les pour les ouvrir. Sur grand écran, tout reste ouvert.
+- Le format compact est moins haut. Il affiche un mini graphique et les flèches des périodes passées, mais plus la goutte ni les détails du compteur. Les alertes n’y apparaissent que si elles sont actives.
+- Les textes et les zones tactiles sont plus grands. Les vues Mois et Année n’affichent plus deux fois le même total.
+- Nouvelle apparence **Thème Home Assistant**, à choisir dans l’éditeur : la carte reprend le fond, les couleurs et les arrondis de votre thème. L’apparence habituelle reste celle par défaut.
+
+Fonctionne avec les versions de l’intégration déjà prises en charge. Aucune reconfiguration nécessaire.
+
 ## v1.6.0 — Périodes passées
 
 - Des flèches à côté de la date permettent de remonter jour par jour, semaine par semaine, mois par mois ou année par année, jusqu’au premier relevé enregistré dans Home Assistant. **Actuel** ramène à la période en cours.

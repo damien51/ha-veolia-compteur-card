@@ -44,6 +44,8 @@ with sync_playwright() as pw:
             assert page.evaluate("requests") == [["veolia_compteur:eau_90001"]]
             expect(card.locator('[data-period="4"]')).to_have_count(0)
             assert "€" not in card.inner_text()
+            for button in card.locator("button:not(.col):visible, summary:visible").all():
+                assert button.bounding_box()["height"] >= 39.5, button.inner_text()
             card.locator('[data-period="1"]').tap()
             card.locator(".col").first.tap()
         else:
@@ -72,6 +74,17 @@ with sync_playwright() as pw:
             expect(card.locator(".invoice")).to_contain_text("89,12")
             expect(card.locator(".ignored")).to_contain_text("2 factures")
             assert card.locator(".annual").bounding_box()["width"] > 850
+            page.set_viewport_size({"width": 390, "height": 920})
+            expect(card.locator(".fold")).to_have_count(2)
+            expect(card.locator(".ignored")).to_be_visible()
+            card.locator(".fold-billing > summary").click()
+            expect(card.locator(".billing")).to_contain_text("Prix moyen TTC")
+            page.evaluate("document.querySelector('veolia-compteur-card').setConfig({compact:true,period:'day',theme:'home-assistant'})")
+            expect(card.locator(".col")).to_have_count(7)
+            assert card.bounding_box()["height"] < 320
+            page.set_viewport_size({"width": 1100, "height": 920})
+            page.evaluate("document.querySelector('veolia-compteur-card').setConfig({theme:'light',period:'finances'})")
+            expect(card.locator(".fold")).to_have_count(0)
         assert card.evaluate("c => [...c.root.querySelectorAll('.tabs,.chart,.annual,.invoice')].every(el => el.scrollWidth <= el.clientWidth + 1)")
         assert not errors, errors
         print("OK", "mobile" if mobile else "desktop")

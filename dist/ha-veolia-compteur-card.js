@@ -1,5 +1,5 @@
 // Veolia Compteur Card · UI and both translations share one cache version.
-const VERSION = "1.6.0";
+const VERSION = "1.7.0";
 const TAG = "veolia-compteur-card";
 const periods = ["day", "week", "month", "year"];
 const tabs = [...periods,"finances"];
@@ -20,8 +20,8 @@ const labels = {
     noPrice:"Coût indisponible. Vérifiez le tarif du compteur.",
     waitingReading:"En attente du premier relevé de la période", recorderError:"Impossible de lire l’historique Home Assistant.",
     threshold:"du seuil journalier", prior:"de la semaine passée", projected:"de la prévision",
-    forecast:"Prévision", current:"Ce mois", annual:"Cette année", delta:"Écart",
-    high:"Surconsommation", leak:"Fuite suspectée", away:"Vacances", overdue:"Relevé en retard",
+    forecast:"Prévision", forecastEnd:["Prévision fin de mois","Prévision fin d’année"], mean:"Moyenne", current:"Ce mois", annual:"Cette année", delta:"Écart",
+    high:"Surconsommation", leak:"Fuite suspectée", leakHelp:"Vérifiez robinets et chasse d’eau", away:"Vacances", overdue:"Relevé en retard",
     noLeak:"Pas d’alerte fuite", noHigh:"Conso normale", volume:"volume", monthGap:"Écart du mois", yearGap:"Écart annuel",
     normal:"Normal", alert:"Alerte", more:"Détails du compteur", index:"Index", rate:"Tarif",
     history:"Historique", noHistory:"Historique indisponible", loading:"Chargement…",
@@ -30,7 +30,7 @@ const labels = {
     metrics:["Moyenne · 7 j","Moyenne · 30 j","Moyenne · 90 j","Lun. – ven.","Week-end",
       "Pic journalier","Minimum journalier","Mois maximal","Mois minimal","Année précédente"],
     choose:"Choisissez un compteur dans l’éditeur de la carte.", none:"Aucun compteur Veolia détecté.",
-    title:"Titre", meter:"Compteur", theme:"Apparence", auto:"Automatique", dark:"Nuit", light:"Clair",
+    title:"Titre", meter:"Compteur", theme:"Apparence", auto:"Automatique", dark:"Nuit", light:"Clair", homeAssistant:"Thème Home Assistant",
     privacy:"Mode discret (masquer montants et vacances)",
     compact:"Version compacte", period:"Onglet initial", variant:"Unité initiale", today:"Aujourd’hui",
     cost:"Coût estimé", retry:"Réessayer", actual:"Consommation", previous:"Semaine précédente",
@@ -40,7 +40,7 @@ const labels = {
     confirmed:"Confirmés", future:"À venir", noPlan:"Aucun échéancier",
     noData:"Échéancier indisponible", billed:"Dernier volume facturé", invoiced:"Factures TTC",
     billedYear:"Volume facturé", comparison:"Relevés − volume facturé", averagePrice:"Prix moyen TTC",
-    difference:"Facture − estimation", annualBills:"Comparaison annuelle",
+    difference:"Facture − estimation", annualBills:"Comparaison annuelle", invoiceDate:"Date de la facture", priceShort:"Prix de l’eau", yearBills:y=>`Factures ${y}`,
     records:"Totaux des documents disponibles. Les variations portent sur les périodes comparables.",
     sameCycles:"À périodes comparables", noComparison:"Périodes non comparables ou non renseignées",
     debit:"Mensualisation", active:"Active", end:"Fin du plan", lastPaid:"Dernier paiement confirmé",
@@ -96,8 +96,8 @@ const labels = {
     noPrice:"Cost unavailable. Check the meter tariff.",
     waitingReading:"Waiting for the first reading of the period", recorderError:"Could not load Home Assistant history.",
     threshold:"of daily limit", prior:"of last week", projected:"of forecast",
-    forecast:"Forecast", current:"This month", annual:"This year", delta:"Difference",
-    high:"High usage", leak:"Suspected leak", away:"Vacation", overdue:"Reading overdue",
+    forecast:"Forecast", forecastEnd:["End-of-month forecast","End-of-year forecast"], mean:"Average", current:"This month", annual:"This year", delta:"Difference",
+    high:"High usage", leak:"Suspected leak", leakHelp:"Check taps and toilet cistern", away:"Vacation", overdue:"Reading overdue",
     noLeak:"No leak alert", noHigh:"Normal usage", volume:"volume", monthGap:"Monthly difference", yearGap:"Yearly difference",
     normal:"Normal", alert:"Alert", more:"Meter details", index:"Index", rate:"Price",
     history:"History", noHistory:"History unavailable", loading:"Loading…",
@@ -106,7 +106,7 @@ const labels = {
     metrics:["7-day average","30-day average","90-day average","Mon – Fri","Weekend",
       "Daily peak","Daily low","Peak month","Lowest month","Previous year"],
     choose:"Select a meter in the card editor.", none:"No Veolia meter detected.",
-    title:"Title", meter:"Meter", theme:"Appearance", auto:"Automatic", dark:"Dark", light:"Light",
+    title:"Title", meter:"Meter", theme:"Appearance", auto:"Automatic", dark:"Dark", light:"Light", homeAssistant:"Home Assistant theme",
     privacy:"Privacy mode (hide amounts and vacation alerts)",
     compact:"Compact layout", period:"Initial tab", variant:"Initial unit", today:"Today",
     cost:"Estimated cost", retry:"Retry", actual:"Consumption", previous:"Previous week",
@@ -116,7 +116,7 @@ const labels = {
     confirmed:"Confirmed", future:"Upcoming", noPlan:"No payment plan",
     noData:"Payment schedule unavailable", billed:"Last billed volume", invoiced:"Invoices incl. tax",
     billedYear:"Billed volume", comparison:"Readings − billed volume", averagePrice:"Average price incl. tax",
-    difference:"Invoice − estimate", annualBills:"Annual comparison",
+    difference:"Invoice − estimate", annualBills:"Annual comparison", invoiceDate:"Invoice date", priceShort:"Water price", yearBills:y=>`${y} invoices`,
     records:"Totals use available records. Changes use comparable periods.",
     sameCycles:"Comparable periods", noComparison:"Missing or non-comparable periods",
     debit:"Payment plan", active:"Active", end:"Plan ends", lastPaid:"Last confirmed payment",
@@ -374,6 +374,14 @@ ha-card{--bg:#08182c;--fg:#f2fbff;--muted:#a2bad1;--accent:#65f3dc;--sky:#64cdff
 ha-card.light{--bg:#fbfdff;--fg:#0b2942;--muted:#47647c;--accent:#00786f;--sky:#036fa9;--line:#18528222;
  --panel:#0055aa07;--tab:#2049780e;--selected:#fff;--warn:#985104;--danger:#b52f45;--ink:#fff;
  background:radial-gradient(ellipse 75% 285px at 98% 17%,#93f1ef66,transparent),linear-gradient(150deg,#edf7ff,transparent 58%),var(--bg)}
+ha-card.native{--bg:var(--card-background-color,#fff);--fg:var(--primary-text-color,#141414);--muted:var(--secondary-text-color,#5e5e5e);
+ --sky:var(--primary-color,#009ac7);--line:var(--divider-color,#0000001f);--selected:var(--bg);
+ --accent:color-mix(in srgb,var(--sky) 62%,var(--fg));--panel:color-mix(in srgb,var(--fg) 4%,transparent);--tab:color-mix(in srgb,var(--fg) 7%,transparent);
+ background:var(--ha-card-background,var(--bg));border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--line));
+ border-radius:var(--ha-card-border-radius,12px);box-shadow:var(--ha-card-box-shadow,none)}
+.native .stream{display:none}
+.native .good,.native .brand,.native .until{background:color-mix(in srgb,var(--sky) 11%,transparent)}
+.native .track i{background:var(--sky)}
 button,summary{appearance:none;cursor:pointer;background:none;color:inherit;border:0;padding:0;font:inherit;touch-action:manipulation}
 button:disabled{opacity:.5;cursor:default}
 button:focus-visible,summary:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
@@ -384,12 +392,16 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 .brand{border-radius:15px;background:#25e5d115;color:var(--accent);width:45px;height:45px;display:grid;place-items:center}
 .name{flex:1;min-width:0;margin-left:3px}
 .name b{display:block;font-size:19px;letter-spacing:-.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.small,small,.foot{color:var(--muted);font-size:12px}
-.cap{color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.55px}
+.small,small,.foot{color:var(--muted);font-size:13px}
+.cap{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px}
 .refresh{border-radius:50%;height:38px;width:38px;background:var(--panel);border:1px solid var(--line)}
 .refresh .icon{width:21px;height:21px}
 .tabs,.switch{gap:2px;background:var(--tab);padding:4px;border-radius:14px}
 .tabs{margin-top:18px}
+.alarm{display:flex;align-items:center;gap:11px;width:100%;margin-top:12px;padding:11px 14px;border-radius:14px;text-align:left;background:var(--danger);color:var(--ink)}
+button.alarm:hover:not(:disabled){color:var(--ink)}
+.alarm span{flex:1;min-width:0}.alarm b{display:block;font-size:15px}.alarm small{color:inherit}
+.alarm .icon:first-child{width:24px;height:24px}
 .tabs.finance-tabs button{flex:1 1 auto;padding-inline:2px}
 .finance{margin-top:16px;overflow-wrap:anywhere}
 .finance section,.finance button,.finance .row>*{min-width:0}
@@ -401,16 +413,16 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 .finance .debit strong{font-size:clamp(34px,11cqw,47px);letter-spacing:-.055em;line-height:1.15}
 .finance .debit em{font-size:.64em;font-style:normal;color:var(--accent)}
 .finance .debit time{font-size:13px;color:var(--muted)}
-.finance .until{display:flex;align-items:center;gap:5px;color:var(--accent);background:#22dec414;border-radius:20px;padding:6px 9px;font-size:12px;font-weight:650}
+.finance .until{display:flex;align-items:center;gap:5px;color:var(--accent);background:#22dec414;border-radius:20px;padding:6px 9px;font-size:13px;font-weight:650}
 .finance .until .icon{width:16px;height:16px}
 .finance .track{margin:9px 0 7px;height:7px}
 .finance .progress{margin-top:10px;font-size:13px;text-align:left;width:100%}
 .finance .percent{font-weight:700;color:var(--accent);white-space:nowrap;flex-shrink:0}
-.finance .metric{font-size:12.5px;border-bottom:0;padding:6px 0}
+.finance .metric{font-size:13px;border-bottom:0;padding:6px 0}
 .finance .metric span{color:var(--muted)}
 .finance .metric b{flex-shrink:0;max-width:60%}
-.finance .pending{color:var(--warn);font-size:12px;padding:6px 0}
-.finance .counts{font-size:12px;color:var(--muted);flex-wrap:wrap;gap:4px}
+.finance .pending{color:var(--warn);font-size:13px;padding:6px 0}
+.finance .counts{font-size:13px;color:var(--muted);flex-wrap:wrap;gap:4px}
 .finance .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(24px,1fr));margin:3px 0}
 .steps button{display:grid;place-items:center;min-height:34px;border-radius:10px}
 .steps i{display:grid;place-content:center;width:15px;height:15px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);font:700 11px/1 system-ui}
@@ -419,28 +431,35 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 .steps .excluded i{border-style:dashed}
 .steps .next i{border:2px solid var(--sky);color:var(--sky);box-shadow:0 0 0 3px #259afe27}
 .steps button[aria-pressed=true],.steps button:hover{background:var(--line)}
-.finance output:not([hidden]){display:block;border-radius:9px;padding:8px;background:var(--tab);font-size:12px;text-align:center;margin-bottom:6px}
+.finance output:not([hidden]){display:block;border-radius:9px;padding:8px;background:var(--tab);font-size:13px;text-align:center;margin-bottom:6px}
 .finance details{margin-top:8px;padding-top:9px}
 .finance details[open]>summary{margin-bottom:6px}
-.finance summary{min-height:26px;font-size:12px}
-.finance .due{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;font-size:12px;padding:8px 0;border-top:1px solid var(--line)}
+.finance summary{min-height:26px;font-size:13px}
+.finance .due{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;font-size:13px;padding:8px 0;border-top:1px solid var(--line)}
 .finance .due b{text-align:right}
 .finance .due time{color:var(--muted)}
-.finance .due .badge{font-size:11px;padding:4px 6px}
+.finance .due .badge{font-size:12px;padding:4px 6px}
 .finance .invoice{border-bottom:1px solid var(--line);padding-bottom:11px;margin-bottom:6px}
 .finance .invoice .row{flex-wrap:wrap;margin-top:4px}
 .finance .invoice strong{font-size:24px;letter-spacing:-.75px}
 .finance .billing,.finance .annual{margin-top:13px}
-.finance .help small,.finance .note{display:block;line-height:1.45;margin-top:6px;font-size:11.5px}
-.finance .comparison{display:grid;grid-template-columns:auto minmax(24px,1fr) minmax(30%,auto);column-gap:10px;margin-top:12px;font-size:12px}
+.finance .panel.fold{margin-top:10px;padding-block:3px}
+.finance .fold>details{border:0;margin:0;padding:0}
+.finance .fold>details>summary{min-height:48px;font-size:14px;color:var(--fg)}
+.finance .fold>details>summary span{flex:1}
+.finance .fold>details>summary b{font-size:16px;white-space:nowrap}
+.finance .fold>details[open]{padding-bottom:12px}
+.finance .fold>.note{margin:8px 0 2px}
+.finance .help small,.finance .note{display:block;line-height:1.45;margin-top:6px;font-size:13px}
+.finance .comparison{display:grid;grid-template-columns:auto minmax(24px,1fr) minmax(30%,auto);column-gap:10px;margin-top:12px;font-size:13px}
 .finance .comparison .row{grid-column:1/-1;margin-bottom:4px}
-.finance .comparison .basis{margin-top:5px;font-size:11.5px;color:var(--muted);flex-wrap:wrap;gap:4px}
+.finance .comparison .basis{margin-top:5px;font-size:13px;color:var(--muted);flex-wrap:wrap;gap:4px}
 .finance .change{color:var(--sky);font-weight:650;white-space:nowrap}
-.finance .bar{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;min-height:28px;font-size:12px;text-align:right}
+.finance .bar{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;min-height:28px;font-size:13px;text-align:right}
 .finance .bar span{color:var(--muted)}
 .finance .bar .track{margin:0;height:8px}
 .finance .bar+.bar .track i{background:var(--sky);opacity:.45}
-.finance .panel.price{margin-top:13px}
+.finance .price{margin-top:13px}
 .finance .panel.price>b,.finance .annual-prices>b{display:block;margin-bottom:2px}
 .finance .price-status{flex-wrap:wrap;align-items:flex-start;row-gap:3px}
 .finance .price-status>span{min-width:0;flex:1 1 110px}
@@ -452,7 +471,7 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 .finance .metric .priceMeta .badge.good{color:var(--accent)}
 .finance .metric .priceMeta .badge.warn{color:var(--warn)}
 .finance .metric .priceMeta .badge.unknown{color:var(--muted)}
-.finance .metric .priceMeta .priceReason{font-size:11.5px;line-height:1.35}
+.finance .metric .priceMeta .priceReason{font-size:13px;line-height:1.35}
 .finance .annual-prices{margin-top:13px;padding-top:11px;border-top:1px solid var(--line)}
 .finance .notice{font-size:13px;padding:12px 0;color:var(--muted)}
 .compact .finance .debit{padding:0 0 10px}
@@ -474,15 +493,15 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 @container (max-width:365px) or (670px <= width <= 760px){
  .finance .due{grid-template-columns:1fr auto;gap:3px}.finance .due .badge{grid-row:2;justify-self:start}
  .finance .due b{grid-column:2;grid-row:1 / 3}
- .finance .until{font-size:11px;padding:5px 7px}
+ .finance .until{font-size:12px;padding:5px 7px}
 }
 @container (max-width:310px){
  .finance-tabs{flex-wrap:wrap}.tabs.finance-tabs button:last-child{flex-basis:100%}
 }
-.tabs button,.switch button{flex:1;color:var(--muted);font-weight:600;min-height:34px;font-size:13px;border-radius:11px}
+.tabs button,.switch button{flex:1;color:var(--muted);font-weight:600;min-height:34px;font-size:14px;border-radius:11px}
 .tabs button[aria-pressed=true],.switch button[aria-pressed=true]{color:var(--accent);background:var(--selected);box-shadow:0 2px 6px #00172622,inset 0 0 0 1px var(--line)}
 .switch{padding:3px;border-radius:11px}
-.switch button{min-width:33px;min-height:27px;font-size:12px;border-radius:8px}
+.switch button{min-width:33px;min-height:30px;font-size:13px;border-radius:8px}
 .hero{position:relative;padding:16px 0 19px;min-height:174px;gap:0}
 .stream{position:absolute;inset:0 -10%;width:120%;height:100%;pointer-events:none;color:var(--sky);opacity:.2;z-index:-1}
 .reading{min-width:0;flex:1;position:relative}
@@ -496,60 +515,69 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 .value.long{font-size:clamp(28px,10cqw,52px)}
 .value span{color:var(--accent);font-size:.46em;letter-spacing:-.04em}
 .secondary{font-size:17px;font-weight:550;letter-spacing:-.4px}
-.delta{margin-top:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--muted)}
-.badge,.chip{font-size:12px;padding:4px 8px;border-radius:30px;font-weight:600;white-space:nowrap}
+.delta{margin-top:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.badge,.chip{font-size:13px;padding:4px 8px;border-radius:30px;font-weight:600;white-space:nowrap}
 .good{color:var(--accent);background:#22dec414}
 .bad{color:var(--danger);background:#f64b6615}
 .warn{color:var(--warn);background:#ffb93012}
 .unknown{color:var(--muted);background:var(--panel)}
 .gauge{width:37%;text-align:center;max-width:180px;color:var(--accent);position:relative}
 .drop{width:100%;max-width:128px;display:block;margin:auto;filter:drop-shadow(0 6px 11px #13cde43b)}
-.gauge small{display:block;font-size:11px;line-height:1.2}
+.gauge small{display:block;font-size:12px;line-height:1.2}
 .gauge b{font-size:15px;letter-spacing:-.35px}
 @keyframes tide{to{transform:translateX(-64px)}}
 .swell{animation:tide 6s linear infinite}.back{animation:tide 4s linear infinite reverse}
 .chart{position:relative;background:var(--panel);border:1px solid var(--line);padding:12px 14px 10px;border-radius:19px}
 .chart strong{font-size:13px;letter-spacing:-.2px}
-.plot{display:flex;position:relative;height:112px;margin:12px 0 0}
-.grid{position:absolute;inset:0 0 23px;pointer-events:none;border-block:1px dashed var(--line)}
+.plot{display:flex;position:relative;height:168px;margin:24px 0 0;padding-left:40px}
+.axis{position:absolute;inset:-8px auto 15px 0;display:flex;flex-direction:column;justify-content:space-between;font-size:12px;line-height:16px;color:var(--muted)}
+.mean{position:absolute;left:40px;right:0;bottom:calc(23px + (100% - 23px)*var(--ratio));border-top:2px solid var(--warn);opacity:.8}
+.meanKey{display:inline-block;width:16px;margin-right:6px;border-top:2px solid var(--warn);vertical-align:middle}
+.grid{position:absolute;inset:0 0 23px 40px;pointer-events:none;border-block:1px dashed var(--line)}
 .grid:before{content:'';position:absolute;inset:50% 0 auto;border-top:1px dashed var(--line)}
 .col{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;z-index:1}
-.col span{display:block;color:var(--muted);font-size:11px;height:23px;line-height:30px}
-.col i{width:51%;max-width:26px;min-height:3px;border-radius:7px 7px 3px 3px;display:block;
+.col span{display:block;color:var(--muted);font-size:12px;height:23px;line-height:30px}
+.col em{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);z-index:4;font:600 12px/1 var(--ha-font-family-body,system-ui,sans-serif);color:var(--fg);-webkit-text-stroke:4px var(--bg);paint-order:stroke}
+.col i{position:relative;flex-shrink:0;height:calc((100% - 23px)*var(--ratio,0));width:51%;max-width:26px;min-height:3px;border-radius:7px 7px 3px 3px;display:block;
  background:linear-gradient(0deg,#2382ef66,#45ccffba);box-shadow:inset 0 1px #c5f8ff66}
 .light .col i{background:linear-gradient(0deg,#449ff266,#128acc)}
 .plot:not(:has(.picked)) .col.hot i,.col:hover:not(:disabled) i,.col:focus-visible i,.col.picked i{background:linear-gradient(0deg,#00a9cd, #66ffe2);box-shadow:0 0 17px #25eacf25}
 .plot:not(:has(.picked)) .col.hot span,.col.picked span{color:var(--accent);font-weight:700}
+.native .col i{background:color-mix(in srgb,var(--sky) 45%,transparent);box-shadow:none}
+.native .plot:not(:has(.picked)) .col.hot i,.native .col:hover:not(:disabled) i,.native .col:focus-visible i,.native .col.picked i{background:var(--sky);box-shadow:none}
 .col i.na{height:10px;border:1px dashed var(--warn);background:transparent;box-shadow:none}
-.col i.incomplete{background:repeating-linear-gradient(135deg,var(--warn) 0 2px,transparent 2px 5px);box-shadow:none}
+.col i.incomplete{min-height:9px;background:repeating-linear-gradient(135deg,var(--warn) 0 2px,transparent 2px 5px);box-shadow:none}
 .chartNote .gapKey{display:inline-block;color:var(--warn);margin-inline:5px}
-.syncNotice{font-size:12px;line-height:1.45;padding:8px 11px;border-radius:12px;margin:10px 0 0}
+.syncNotice{font-size:13px;line-height:1.45;padding:8px 11px;border-radius:12px;margin:10px 0 0}
 .syncInfo{padding:10px 0 0}
-.syncInfo button{display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%;padding:5px 0;text-align:left;font-size:12px;color:var(--muted)}
+.syncInfo button{display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%;padding:5px 0;text-align:left;font-size:13px;color:var(--muted)}
 .syncInfo b{color:var(--fg);text-align:right}
 .syncInfo small{display:block;line-height:1.5}
 .col i.zero{height:3px;background:var(--sky)}
 .col i.future{height:3px;background:transparent;box-shadow:none}
-.plot.dense i{width:66%}.dense span{font-size:10px}
-.trend{position:absolute;inset:0 0 23px;width:100%;height:calc(100% - 23px);pointer-events:none;z-index:2;overflow:visible}
+.plot.dense i{width:66%}.dense .col span{white-space:nowrap}
+.trend{position:absolute;inset:0 0 23px 40px;width:calc(100% - 40px);height:calc(100% - 23px);pointer-events:none;z-index:2;overflow:visible}
 .tip{pointer-events:none;position:absolute;bottom:calc(100% + 5px);z-index:3;transform:translateX(-50%);width:max-content;max-width:100%;white-space:pre-line;overflow-wrap:anywhere;text-align:center;background:var(--fg);color:var(--bg);font-size:12px;font-weight:650;border-radius:9px;padding:6px 9px;box-shadow:0 4px 12px #0002}
-.chartNote{margin-top:6px;text-align:center;color:var(--muted);font-size:11px}
+.chartNote{margin-top:6px;text-align:center;color:var(--muted);font-size:12px}
 .empty{color:var(--muted);padding:27px 0;text-align:center}.empty button{display:block;color:var(--accent);margin:10px auto 0}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0 10px}
 .pair>button{text-align:left;min-width:0}
 .pair>button+button{border-left:1px solid var(--line);padding-left:16px}
+.alone{margin:14px 0 8px}
+.alone>button{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;width:100%;text-align:left}
+.alone .small{flex:1}
+.alone strong{font-size:clamp(16px,5cqw,20px);font-weight:620;color:var(--accent)}
 .pair strong{display:block;font-size:clamp(16px,5cqw,22px);font-weight:620;letter-spacing:-.55px;margin:4px 0 0}
 .pair .estimate strong{color:var(--accent)}
 .track{height:6px;border-radius:12px;overflow:hidden;background:var(--line)}
 .track i{display:block;height:100%;background:linear-gradient(90deg,#238dfa,#44e9d1);border-radius:inherit}
 .status{flex-wrap:wrap;gap:6px;margin-top:16px}
-.chip{gap:5px;flex-grow:1;justify-content:center;min-height:31px;font-size:11.5px}
+.chip{gap:5px;flex-grow:1;justify-content:center;min-height:31px;font-size:13px}
 .chip .icon{width:15px;height:15px}
-.issue{margin-top:8px;width:100%;border-radius:12px;justify-content:flex-start;padding:8px 10px;display:flex;align-items:center;gap:7px;text-align:left;font-size:12px}
+.issue{margin-top:8px;width:100%;border-radius:12px;justify-content:flex-start;padding:8px 10px;display:flex;align-items:center;gap:7px;text-align:left;font-size:13px}
 .issue b{margin-left:auto;white-space:nowrap}
 .foot,details{margin-top:15px;border-top:1px solid var(--line);padding-top:12px}
 .foot{flex-wrap:wrap;gap:5px}
-.foot button{font-size:11.5px}
 .foot strong{color:var(--fg);font-weight:550}
 summary{list-style:none;font-size:13px;color:var(--muted);font-weight:550}
 summary::-webkit-details-marker{display:none}
@@ -557,32 +585,50 @@ details[open]>summary .icon{transform:rotate(180deg)}
 .metric{width:100%;font-size:13px;border-bottom:1px solid var(--line);padding:10px 0;text-align:left}
 .metric small{display:block;margin-top:1px}
 .metric b{text-align:right}
-.compact .hero{min-height:130px;padding:10px 0}.compact .drop{max-width:80px}
-.compact .chart,.compact .summary,.compact .foot{display:none}
-.compact .status{margin-top:2px}
+.compact .tabs{margin-top:12px}
+.compact .overview{display:flex;align-items:flex-end;gap:12px;margin:8px 0 0}
+.compact .hero{flex:1;min-width:0;min-height:148px;padding:0;align-items:flex-start}
+.compact .value{font-size:clamp(24px,9.5cqw,38px);margin:0}
+.compact .value.wide{font-size:clamp(19px,6.5cqw,32px)}
+.compact .delta{margin-top:4px;font-size:12px;flex-wrap:nowrap;white-space:nowrap}
+.compact .when{flex-wrap:nowrap;white-space:nowrap}
+.compact .chart{flex:none;width:44%;border:0;background:none;padding:0}
+.compact .plot{height:88px;margin:0;padding:0}
+.compact .plot.dense .col:not(.hot):not(.picked) span{visibility:hidden}
+.compact .plot.dense:not(:has(.hot)) .col:nth-of-type(10n) span,.compact .plot.dense:not(:has(.hot)) .col:nth-of-type(1) span{visibility:visible}
+.compact .axis,.compact .mean,.compact .col em,.compact .grid,.compact .trend,.compact .chartNote{display:none}
+.compact .empty{padding:10px 0;font-size:13px}
+.compact .status{margin-top:12px}
 @media (pointer:coarse){
- .tabs button,.switch button,.refresh,.finance summary,.meter summary{min-height:40px}
+ .tabs button,.switch button,.refresh,.finance summary,.meter summary,.chip,.delta,.secondary button,.foot button,.finance button.metric,.finance .bar,.finance .progress,.steps button,.syncInfo button,.issue{min-height:40px}
+ .alone>button{min-height:40px}.delta{margin-top:0}.hero{padding:10px 0 12px}
+ .foot,.meter{margin-top:8px;padding-top:4px}.meter{margin-bottom:-10px}
+ .compact .delta,.compact .secondary button{min-height:32px}.finance .progress{margin-top:2px}.syncInfo button{align-items:center}
  .switch button{min-width:40px}
  .steppers button{width:40px;height:40px}.when .now{min-height:40px}
  .chart>.row{flex-wrap:wrap}
  .plot{touch-action:pan-y pinch-zoom}
 }
 @container (max-width:350px){
- .tabs button,.chip{font-size:11px}.tabs{margin-top:12px}.hero{min-height:153px}
+ .tabs button,.chip{font-size:12px}.tabs{margin-top:12px}.hero{min-height:153px}
  .cap{letter-spacing:.8px}.chart{padding:10px}.pair{gap:8px}.pair>button+button{padding-left:9px}
  .name b{font-size:17px}.brand{width:39px;height:39px}.status{gap:4px}
- .delta{gap:4px;font-size:10px}.issue{font-size:11px}.gauge small{font-size:10px}
+ .delta{gap:4px;font-size:12px}.compact .brand{display:none}.compact .when,.compact .delta{flex-wrap:wrap}.issue{font-size:12px}
 }
 @container (min-width:560px){
  .overview{display:grid;grid-template-columns: .95fr 1.15fr;align-items:center;gap:20px;margin-top:15px}
- .hero{min-height:194px}.value{font-size:clamp(38px,7cqw,61px)}.value.long{font-size:clamp(27px,5cqw,46px)}.value.wide{font-size:clamp(23px,4cqw,36px)}
- .compact .overview{display:block;margin:0}.compact .gauge{display:flex;align-items:center;gap:8px}.compact .drop{margin:0}
+ ha-card:not(.compact) .hero{min-height:194px}ha-card:not(.compact) .value{font-size:clamp(38px,7cqw,61px)}ha-card:not(.compact) .value.long{font-size:clamp(27px,5cqw,46px)}ha-card:not(.compact) .value.wide{font-size:clamp(23px,4cqw,36px)}
  .status .chip{flex-grow:0;padding-inline:16px}.pair{margin-top:12px}
 }
 @media(prefers-reduced-motion:reduce){.swell,.back{animation:none}}
 `;
 
 const calendar = zone => new Intl.DateTimeFormat("sv-SE",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"});
+// A round top for the chart, so that its middle line is easy to read as well.
+const scaleTop = peak => {
+  const unit=10**Math.floor(Math.log10(peak));
+  return [1,1.2,1.5,2,2.5,3,4,5,6,8,10].find(n=>n*unit>=peak*(1-1e-9))*unit;
+};
 const ratioOf = (amount,total) => amount==null || !(total>0) ? null : amount/total;
 const asVolume = (amount,unit) => amount==null ? null : unit==="L" ? amount*1000 : amount;
 const when = (d,lang,options) => d ? new Date(d+"T12:00:00Z").toLocaleDateString(lang,{timeZone:"UTC", ...options}) : "—";
@@ -644,6 +690,10 @@ class VeoliaCard extends HTMLElement {
     this.shadowRoot.innerHTML=`<style>${css}</style><ha-card></ha-card>`;
     this.root=this.shadowRoot.querySelector("ha-card");
     this.root.addEventListener("click",event=>this.action(event));
+    // Finances stay folded on phones and open on wide cards.
+    new ResizeObserver(()=>{
+      if (this.ids && this.tab===periods.length && this.wide!==this.isWide()) this.render();
+    }).observe(this);
     for (const type of ["pointerover","focusin"]) {
       this.root.addEventListener(type,e=>{
         const col=e.target.closest(".col");
@@ -683,7 +733,8 @@ class VeoliaCard extends HTMLElement {
     this.snapshot=null;
     if (this.h) this.update();
   }
-  getCardSize() { return this.cfg?.compact?7:13; }
+  getCardSize() { return this.cfg?.compact?5:14; }
+  isWide() { return !this.cfg.compact && this.clientWidth>=670; }
   getGridOptions() { return {columns:12,rows:"auto",min_columns:6}; }
   connectedCallback() {
     if (this.h && this.cfg) this.update();
@@ -724,7 +775,7 @@ class VeoliaCard extends HTMLElement {
     const snapshot=[this.lang,dark,this.zone,this.today,this.sub,this.ids,this.groups.size,...Object.values(this.ids||{}).map(id=>h.states[id])];
     if (this.snapshot && snapshot.length===this.snapshot.length && snapshot.every((v,i)=>v===this.snapshot[i])) return;
     this.snapshot=snapshot;
-    this.root.className=`${dark?"dark":"light"}${this.cfg.compact?" compact":""}`;
+    this.root.className=`${dark?"dark":"light"}${this.cfg.theme==="home-assistant"?" native":""}${this.cfg.compact?" compact":""}`;
     if (!this.ids) {
       this.request=null;
       this.rows=null;
@@ -763,7 +814,7 @@ class VeoliaCard extends HTMLElement {
   attr(key,name) { return this.h.states[this.ids[key]]?.attributes?.[name]; }
   attrs(key) { return this.h.states[this.ids[key]]?.attributes || {}; }
   async loadHistory() {
-    if (!this.latest || this.cfg.compact) return;
+    if (!this.latest) return;
     const sub=this.sub, sync=this.state("last_sync");
     const prices=this.cfg.privacy ? ["private"] :
       [this.state("water_price"),this.state("yearly_cost"),this.state("monthly_cost")];
@@ -875,7 +926,7 @@ class VeoliaCard extends HTMLElement {
     const count=this.tab===2?+to.slice(-2):7;
     return Array.from({length:count},(_,i)=>{
       const date=shift(start,i);
-      const label=this.tab===1?when(date,lang,{weekday:"short"}).replace(".",""):
+      const label=this.tab===1?when(date,lang,{weekday:this.cfg?.compact?"narrow":"short"}).replace(".",""):
         this.tab!==2 || i===0 || (i+1)%5===0 ? String(+date.slice(-2)):"";
       const value=read(date);
       const partial=value!=null && incomplete(date);
@@ -885,6 +936,19 @@ class VeoliaCard extends HTMLElement {
         partial,fixedOnly:partial && missing.has(date),
         label,name:when(date,lang,{day:"numeric",month:"short"}),future:date>d || !!first && date<first};
     });
+  }
+  // Leave out incomplete bars: partial readings, the running month and the month
+  // of the first reading would pull the average down.
+  mean(data) {
+    const first=this.firstDay(),year=this.reference().slice(0,4);
+    const values=data.filter((p,i)=>{
+      if (p.value==null || p.partial) return false;
+      if (this.tab!==3) return true;
+      const start=`${year}-${pad(i+1)}-01`;
+      return span(start,2)[1]<=this.latest && first<=start;
+    }).map(p=>p.value);
+    const mean=values.reduce((sum,v)=>sum+v,0)/values.length;
+    return values.length>1 && mean>0?mean:null;
   }
   renderChart() {
     const box=this.root.querySelector(".graph");
@@ -907,15 +971,20 @@ class VeoliaCard extends HTMLElement {
     const missingLabel=this.chosen==="€"?t.missingCost:t.missing;
     const legend=[missing?`${missingLabel} · ${missing}`:"",partial?`${t.partialBars} · ${partial}`:""]
       .filter(Boolean).map(text=>`<span class="gapKey">${text}</span>`).join("");
-    const peak=Math.max(0.001,...data.flatMap(p=>[p.value||0,p.previous||0]));
+    const top=scaleTop(Math.max(0.001,...data.flatMap(p=>[p.value||0,p.previous||0])));
+    const digits=[0,1,2,3].find(n=>Math.abs(top/2-+(top/2).toFixed(n))<1e-9) ?? 3;
+    const unitDigits=this.chosen==="L"?0:2;
     const last=this.past && this.tab?-1:data.findLastIndex(p=>p.value!=null);
     const compare=this.tab===1 && data.some(p=>p.previous!=null);
+    const mean=compare?null:this.mean(data);
     const curve=compare?data.map((p,i)=>{
       if (p.previous==null) return "";
-      return `${i && data[i-1].previous!=null?"L":"M"}${(i+.5)*100/data.length} ${98-88*p.previous/peak}`;
+      return `${i && data[i-1].previous!=null?"L":"M"}${(i+.5)*100/data.length} ${100-100*p.previous/top}`;
     }).join(" "):"";
     box.innerHTML=`<div class="plot ${data.length>12?"dense":""}" aria-label="${t.stats}">
-      <div class="grid"></div>${data.map((p,i)=>{
+      <div class="grid"></div>
+      <div class="axis" aria-hidden="true">${[top,top/2,0].map(v=>`<span>${fmt(v,this.lang,v?digits:0)}</span>`).join("")}</div>
+      ${mean==null?"":`<div class="mean" style="--ratio:${mean/top}"></div>`}${data.map((p,i)=>{
         const note=p.fixedOnly?t.fixedOnly:p.partial?t.partial:"";
         const value=p.future?"—":p.value==null?missingLabel:amount(p.value,this.chosen,this.lang);
         const reference=compare && !p.future && p.previous!=null
@@ -923,11 +992,11 @@ class VeoliaCard extends HTMLElement {
         const text=`${p.name} · ${value}${note && p.value!=null?" · "+note:""}${reference}`;
         const kind=p.future?"future":p.value==null?"na":p.partial?"incomplete":p.value===0?"zero":"";
         return `<button class="col ${i===last?"hot":""}" data-point="${i}" aria-label="${escape(text)}" ${p.future?"disabled":""}>
-          <i class="${kind}" ${kind && kind!=="incomplete"?"":`style="height:${Math.max(p.partial?9:3,78*p.value/peak)}px"`}></i><span>${p.label}</span></button>`;
+          <i class="${kind}" ${kind && kind!=="incomplete"?"":`style="--ratio:${Math.max(0,p.value/top)}"`}>${data.length===7 && !p.future && p.value!=null?`<em>${fmt(p.value,this.lang,unitDigits)}</em>`:""}</i><span>${p.label}</span></button>`;
       }).join("")}
       ${curve?`<svg class="trend" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="none" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" opacity=".8" d="${curve}"/></svg>`:""}
       <div class="tip" hidden></div></div>
-      <div class="chartNote">${compare?"┄ "+t.previous:legend?"":this.tab>1?t.stats+" · Home Assistant":t.help}
+      <div class="chartNote">${compare?"┄ "+t.previous:mean!=null?`<span class="meanKey"></span>${t.mean} ${amount(mean,this.chosen,this.lang)}`:legend?"":this.tab>1?t.stats+" · Home Assistant":t.help}
         ${legend}</div>`;
     const plot=box.querySelector(".plot");
     plot.addEventListener("pointerleave",e=>{ if (e.pointerType==="mouse") this.clearTip(); });
@@ -1133,7 +1202,7 @@ class VeoliaCard extends HTMLElement {
         <span class="until">${icon("calendar")}${until}</span></span>
       <time datetime="${day}">${date}</time></button>`;
   }
-  timeline(plan) {
+  timeline(plan,extra="") {
     if (!plan?.items.length) return "";
     const {lang,t}=this;
     const dots=[],rows=[];
@@ -1151,7 +1220,7 @@ class VeoliaCard extends HTMLElement {
     const usual=this.num("usual_payment");
     const detail=usual==null?"":this.financeLine("usual_payment",t.usual,amount(usual,"€",lang));
     return `<div class="steps" role="group" aria-label="${t.plan}">${dots.join("")}</div><output hidden></output>
-      ${this.disclosure("schedule",t.plan,detail+rows.join(""))}`;
+      ${this.disclosure("schedule",t.plan,extra+detail+rows.join(""))}`;
   }
   paymentSummary(plan,compact) {
     const {lang,t}=this;
@@ -1228,7 +1297,7 @@ class VeoliaCard extends HTMLElement {
     if (this.ids.estimated_invoice_price) rows.push(this.financeLine("estimated_invoice_price",t.priceEstimate,unitPrice(this.num("estimated_invoice_price"),lang)));
     if (this.ids.estimated_variable_price) rows.push(this.financeLine("estimated_variable_price",t.priceExcludingFee,unitPrice(this.num("estimated_variable_price"),lang)));
     if (this.ids.forecast_price_source) rows.push(this.priceStatus("forecast_price_source",t.priceForecast));
-    return `<div class="panel price"><b>${t.priceTitle}</b>${rows.join("")}<small class="note">${t.priceFootnote}</small></div>`;
+    return `<b>${t.priceTitle}</b>${rows.join("")}<small class="note">${t.priceFootnote}</small>`;
   }
   annualPrices() {
     if (!annualPriceKeys.some(key=>this.ids[key])) return "";
@@ -1245,6 +1314,12 @@ class VeoliaCard extends HTMLElement {
     }
     return `<div class="annual-prices"><b>${t.priceAnnualTitle}</b>${rows.join("")}</div>`;
   }
+  // Wide cards have room for every panel. Elsewhere, show its key figure and fold the rest.
+  panel(key,label,value,content,note="") {
+    if (!content) return "";
+    if (this.wide) return `<div class="panel ${key}">${content}</div>`;
+    return `<div class="panel fold ${key}">${note}${this.disclosure("fold-"+key,`<span>${label}</span><b>${value}</b>`,content)}</div>`;
+  }
   billing() {
     const {t,lang}=this;
     const start=this.state("billed_start"),end=this.state("billed_end");
@@ -1253,26 +1328,27 @@ class VeoliaCard extends HTMLElement {
     // Absent when every invoice is usable, and with older integrations.
     const ignored=this.attr("invoiced_year","ignored_invoices");
     const help=[volume==null?t.volumeHelp:"",price==null?t.billHelp:"",delta==null?t.costHelp:""].filter(Boolean);
-    return `<section>
-      <div class="panel billing">
-        <button class="invoice" data-more="invoice_amount"><span class="cap">${t.invoice}</span>
-          <span class="row"><strong>${amount(this.num("invoice_amount"),"€",lang)}</strong>
-            <small>${shortDate(this.state("invoice_date"),lang)}</small></span></button>
-        ${Number.isInteger(ignored) && ignored>0?`<small class="note ignored">${t.ignored(ignored)}</small>`:""}
+    const ignoredNote=Number.isInteger(ignored) && ignored>0?`<small class="note ignored">${t.ignored(ignored)}</small>`:"";
+    const total=amount(this.num("invoice_amount"),"€",lang),issued=shortDate(this.state("invoice_date"),lang);
+    const invoice=this.wide?`<button class="invoice" data-more="invoice_amount"><span class="cap">${t.invoice}</span>
+          <span class="row"><strong>${total}</strong>
+            <small>${issued}</small></span></button>${ignoredNote}`:this.financeLine("invoice_amount",t.invoiceDate,issued);
+    const details=`${invoice}
         ${this.financeLine("billed_volume",t.billed,billedVolume(this.num("billed_volume"),lang),range)}
         ${this.financeLine("billed_index",t.billedIndex,billedVolume(this.num("billed_index"),lang))}
         ${this.financeLine("billed_volume_delta",t.comparison,billedVolume(volume,lang))}
-        ${this.financeLine("invoice_price",t.averagePrice,price==null?"—":fmt(price,lang,4)+" €/m³")}
+        ${this.financeLine("invoice_price",t.averagePrice,unitPrice(price,lang))}
         ${this.financeLine("invoice_delta",t.difference,amount(delta,"€",lang))}
         ${price==null?"":`<small class="note">${t.priceHelp}</small>`}
-        ${help.length?this.disclosure("help",t.compareHelp,help.map(note=>`<small>${note}</small>`).join("")):""}
-      </div>
-      ${this.pricing()}</section>
-      <div class="panel annual"><b>${t.annualBills}</b>
+        ${help.length?this.disclosure("help",t.compareHelp,help.map(note=>`<small>${note}</small>`).join("")):""}`;
+    const annual=`<b>${t.annualBills}</b>
         ${this.annualComparison("invoiced",t.invoiced)}${this.annualComparison("billed",t.billedYear)}
         ${this.annualPrices()}
-        <small class="note">${t.records}</small>
-      </div>`;
+        <small class="note">${t.records}</small>`;
+    return `<section>
+      ${this.panel("billing",t.invoice,total,details,ignoredNote)}
+      ${this.panel("price",t.priceShort,unitPrice(price ?? this.num("estimated_invoice_price"),lang),this.pricing())}</section>
+      ${this.panel("annual",t.yearBills(this.today.slice(0,4)),amount(this.num("invoiced_year"),"€",lang),annual)}`;
   }
   finances() {
     const {lang,t}=this;
@@ -1281,10 +1357,11 @@ class VeoliaCard extends HTMLElement {
     const next=this.nextDebit(plan);
     const summary=this.paymentSummary(plan,false);
     const last=this.num("last_payment");
+    const more=(summary?this.financeLine("plan_end",t.end,shortDate(this.state("plan_end"),lang)):"")+
+      (last==null?"":this.financeLine("last_payment",t.lastPaid,amount(last,"€",lang),shortDate(this.state("last_payment_date"),lang)));
+    const inside=!this.wide && plan?.items.length;
     const full=summary || plan?.items.length?`<div class="panel plan">${summary}
-      ${summary?this.financeLine("plan_end",t.end,shortDate(this.state("plan_end"),lang)):""}
-      ${last==null?"":this.financeLine("last_payment",t.lastPaid,amount(last,"€",lang),shortDate(this.state("last_payment_date"),lang))}
-      ${this.timeline(plan)}</div>`:"";
+      ${inside?"":more}${this.timeline(plan,inside?more:"")}</div>`:"";
     if (!this.cfg.compact) return `<section class="finance"><section>${next}${full}</section>${this.billing()}</section>`;
     return `<section class="finance">${next}<div class="mini">${this.paymentSummary(plan,true)}
       ${this.financeLine("invoice_amount",t.invoice,amount(this.num("invoice_amount"),"€",lang))}</div>
@@ -1292,6 +1369,7 @@ class VeoliaCard extends HTMLElement {
   }
   render() {
     if (!this.ids) return;
+    this.wide=this.isWide();
     const discreet=!!this.cfg.privacy;
     const states=discreet?[]:Object.keys(financial).map(key=>this.state(key)).filter(Boolean);
     const enabled=states.length>0;
@@ -1312,6 +1390,7 @@ class VeoliaCard extends HTMLElement {
     const subtitle=this.busy?t.waiting:`${t.read} · ${whenRead}`;
     const problem=this.syncProblem();
     const feedback=this.busy?"":(this.messageKind==="warn" && this.message) || problem || this.message;
+    const leaking=this.state("suspected_leak")==="on";
     const tone=problem?"warn":this.messageKind;
     const header=`
       <header><div class="brand">${logo}</div>
@@ -1320,12 +1399,13 @@ class VeoliaCard extends HTMLElement {
         <button class="refresh" data-action="refresh" title="${t.refresh}" aria-label="${t.refresh}" ${this.busy || !this.ids.refresh || !this.state("refresh") || this.state("refresh")==="unavailable"?"disabled":""}>${icon("refresh")}</button>
       </header>
       ${feedback?`<div class="syncNotice ${tone}" role="status">${escape(feedback)}</div>`:""}
-      <nav class="tabs ${enabled?"finance-tabs":""}">${(enabled?tabs:periods).map((p,i)=>`<button data-period="${i}" aria-pressed="${i===tab}">${t[p]}</button>`).join("")}</nav>`;
+      <nav class="tabs ${enabled?"finance-tabs":""}">${(enabled?tabs:periods).map((p,i)=>`<button data-period="${i}" aria-pressed="${i===tab}">${t[p]}</button>`).join("")}</nav>
+      ${leaking?`<button class="alarm" data-more="suspected_leak">${icon("alert-circle-outline")}<span><b>${t.leak}</b><small>${t.leakHelp}</small></span>${icon("chevron-right")}</button>`:""}`;
     if (inFinance) {
       this.root.innerHTML=header+(states.every(v=>v==="unavailable")?`<div class="empty">${t.offline}</div>`:this.finances());
       return;
     }
-    if (this.cfg.compact) this.past=null;
+    const compact=this.cfg.compact;
     const past=this.past, total=past?this.pastTotal():null;
     const wasOpen=this.root.querySelector("details.meter")?.open;
     const key=keys[tab];
@@ -1366,8 +1446,16 @@ class VeoliaCard extends HTMLElement {
     const summary=(k,text,style)=>`<button class="${style}" data-more="${k}${money?"_cost":""}">
       <span class="small">${text}</span><strong>${amount(this.num(money?k+"_cost":k),money?"€":"m³",lang)}</strong>
       ${discreet?"":`<small>${amount(this.num(money?k:k+"_cost"),money?"m³":"€",lang)}</small>`}</button>`;
+    // The banner already covers a leak. The compact layout only shows active alerts.
+    const chips=[["suspected_leak",t.leak],["high_usage",t.high],["away_usage",t.away],["reading_overdue",t.overdue]]
+      .filter(([k])=>{
+        const on=this.state(k)==="on";
+        if (k==="suspected_leak") return !on && !compact;
+        if (k==="away_usage") return on && !discreet;
+        return on || k==="high_usage" && !compact;
+      }).map(([k,label])=>this.status(k,label)).join("");
     const arrow=(step,label,name,enabled)=>`<button data-step="${step}" title="${label}" aria-label="${label}" ${enabled?"":"disabled"}>${icon(name)}</button>`;
-    const steppers=this.cfg.compact || !latest?"":`<span class="steppers">${arrow(-1,t.before,"chevron-left",this.canGoBack())}${arrow(1,t.after,"chevron-right",!!past)}</span>
+    const steppers=!latest?"":`<span class="steppers">${arrow(-1,t.before,"chevron-left",this.canGoBack())}${arrow(1,t.after,"chevron-right",!!past)}</span>
       ${past?`<button class="now" data-action="now" title="${t.back}" aria-label="${t.now} : ${t.back}">${t.now}</button>`:""}`;
     // A sensor only knows the current period, so past values do not open one.
     const link=(entity,attrs,content)=>past?`<div ${attrs}>${content}</div>`:`<button data-more="${entity}" ${attrs}>${content}</button>`;
@@ -1384,26 +1472,22 @@ class VeoliaCard extends HTMLElement {
           ${discreet?"":`<div class="secondary">${link(key+(money?"":"_cost"),`title="${money?t.actual:t.cost}"`,other)}</div>`}
           ${delta==null?"":`<button class="delta" data-more="${changeKey}"><span class="badge ${delta>0?"warn":"good"}">${delta>0?"↗ +":delta<0?"↘ ":""}${fmt(delta,lang,2)} %</span>${money?t.volume+" · ":""}${t.compare[tab]}</button>`}
         </div>
-        <div class="gauge">${droplet(level)}${level==null?"":`<div><b>${fmt(level*100,lang)} %</b><small>${tab===0?t.threshold:tab===1?t.prior:t.projected}</small></div>`}</div>
+        ${compact?"":`<div class="gauge">${droplet(level)}${level==null?"":`<div><b>${fmt(level*100,lang)} %</b><small>${tab===0?t.threshold:tab===1?t.prior:t.projected}</small></div>`}</div>`}
       </section>
-      ${this.cfg.compact?"":`<section class="chart"><div class="row"><strong>${(past && t.pastCharts[tab]) || t.charts[tab]}</strong>${unitBar}</div><div class="graph"></div></section>`}
+      <section class="chart">${compact?"":`<div class="row"><strong>${(past && t.pastCharts[tab]) || t.charts[tab]}</strong>${unitBar}</div>`}<div class="graph"></div></section>
       </div>
-      ${this.cfg.compact || past?"":`<section class="summary"><div class="pair">
-        ${summary(base,isYear?t.annual:t.current,"actual")}
-        ${summary(prediction,t.forecast,"estimate")}</div>
+      ${compact || past?"":`<section class="summary"><div class="${tab>1?"alone":"pair"}">
+        ${tab>1?"":summary(base,t.current,"actual")}
+        ${summary(prediction,tab>1?t.forecastEnd[tab-2]:t.forecast,"estimate")}</div>
         ${ratio==null?"":`<div class="track" title="${fmt(ratio*100,lang)} % ${t.projected}"><i style="width:${Math.min(100,ratio*100)}%"></i></div>`}
       </section>`}
-      <div class="status">
-        ${this.status("suspected_leak",t.leak)}${this.status("high_usage",t.high)}
-        ${!discreet && this.state("away_usage")==="on"?this.status("away_usage",t.away):""}
-        ${this.state("reading_overdue")==="on"?this.status("reading_overdue",t.overdue):""}
-      </div>
+      ${chips?`<div class="status">${chips}</div>`:""}
       ${this.issue(diff,diffKey)}
-      <div class="foot">
+      ${compact?"":`<div class="foot">
         <button data-more="index">${t.index} &nbsp;<strong>${amount(this.num("index"),"m³",lang)}</strong></button>
         ${discreet?"":`<button data-more="water_price">${t.rate} &nbsp;<strong>${price==null?"—":fmt(price,lang,4)+" €/m³"}</strong></button>`}
       </div>
-      <details class="meter" ${wasOpen?"open":""}><summary>${t.more}${icon("chevron-down")}</summary>${this.details()}</details>`;
+      <details class="meter" ${wasOpen?"open":""}><summary>${t.more}${icon("chevron-down")}</summary>${this.details()}</details>`}`;
     this.loadHistory();
     this.renderChart();
   }
@@ -1430,13 +1514,13 @@ class VeoliaEditor extends HTMLElement {
     if (this.lang!==lang || this.groups!==groups) {
       this.lang=lang;
       this.groups=groups;
-      const select=(name,values)=>({name,selector:{select:{mode:"dropdown",options:values.map(value=>({value,label:t[value]||value}))}}});
+      const select=(name,values)=>({name,selector:{select:{mode:"dropdown",options:values.map(value=>({value,label:t[value==="home-assistant"?"homeAssistant":value]||value}))}}});
       this.form.computeLabel=field=>field.name==="unit"?t.variant:t[field.name];
       this.form.schema=[
         {name:"title",selector:{text:{}}},
         select("meter",["auto",...groups.keys()]),
         select("period",tabs),select("unit",["auto",...units]),
-        select("theme",["auto","light","dark"]),{name:"compact",selector:{boolean:{}}},
+        select("theme",["auto","light","dark","home-assistant"]),{name:"compact",selector:{boolean:{}}},
         {name:"privacy",selector:{boolean:{}}},
       ];
     }
