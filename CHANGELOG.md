@@ -2,6 +2,10 @@
 
 ## En développement
 
+- Sur grand écran, la comparaison annuelle occupe toute la largeur et présente côte à côte les factures et les volumes.
+- Dans la vue Semaine, le détail au-dessus du graphique indique aussi la valeur du même jour de la semaine précédente, si disponible. Les coûts partiels sont signalés.
+- Sur écran tactile, les boutons de période, d’unité et de synchronisation sont plus grands.
+
 - Messages d’actualisation en français et anglais. Le bouton respecte le délai publié par le compteur.
 - Graphique distinguant les valeurs nulles, absentes et partielles. Affichage des dates manquantes et des synchronisations dans les détails.
 

@@ -731,3 +731,22 @@ test("chart distinguishes missing volume, actual zero, partial cost and dates af
   c.renderChart();
   assert.match(box.innerHTML,/Impossible de lire.*data-action="retry"/);
 });
+
+test("weekly detail compares matching weekdays and flags incomplete historical costs",()=>{
+  const c=refreshCard();
+  c.latest="2026-06-08";
+  c.rows=new Map([["2026-06-01",{L:0,"€":0.1}],["2026-06-08",{L:150,"€":0.6}]]);
+  c.tab=1;
+  const box={querySelector:()=>({addEventListener(){}})};
+  c.root.querySelector=()=>box;
+  c.chosen="L";
+  c.renderChart();
+  assert.match(box.innerHTML,/150\sL\nSemaine précédente · 0\sL/);
+  c.chosen="€";
+  delete c.rows.get("2026-06-01").L;
+  c.renderChart();
+  assert.ok(box.innerHTML.includes("Semaine précédente · 0,10 € · "+c.t.partial));
+  c.rows.delete("2026-06-01");
+  c.renderChart();
+  assert.doesNotMatch(box.innerHTML,/Semaine précédente/);
+});

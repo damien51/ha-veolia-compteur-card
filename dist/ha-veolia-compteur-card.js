@@ -455,6 +455,12 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 @container (min-width:670px){
  ha-card:not(.compact) .finance{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
  ha-card:not(.compact) .finance .billing{margin-top:0}
+ ha-card:not(.compact) .finance .annual{grid-column:1/-1;margin-top:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;align-content:start}
+ .finance .annual>b,.finance .annual>.note,.finance .annual-prices{grid-column:1/-1}
+ .finance .annual-prices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 20px}
+ .finance .annual-prices>b{grid-column:1/-1}
+ .finance .annual-prices .metric{flex-wrap:wrap}
+ .finance .annual-prices .metric b{max-width:100%}
  ha-card:not(.compact) .finance .debit{padding-block:14px 23px}
 }
 @container (max-width:365px) or (670px <= width <= 760px){
@@ -500,8 +506,8 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 .col i{width:51%;max-width:26px;min-height:3px;border-radius:7px 7px 3px 3px;display:block;
  background:linear-gradient(0deg,#2382ef66,#45ccffba);box-shadow:inset 0 1px #c5f8ff66}
 .light .col i{background:linear-gradient(0deg,#449ff266,#128acc)}
-.col.hot i,.col:hover i,.col:focus-visible i,.col.picked i{background:linear-gradient(0deg,#00a9cd, #66ffe2);box-shadow:0 0 17px #25eacf25}
-.col.hot span,.col.picked span{color:var(--accent);font-weight:700}
+.plot:not(:has(.picked)) .col.hot i,.col:hover:not(:disabled) i,.col:focus-visible i,.col.picked i{background:linear-gradient(0deg,#00a9cd, #66ffe2);box-shadow:0 0 17px #25eacf25}
+.plot:not(:has(.picked)) .col.hot span,.col.picked span{color:var(--accent);font-weight:700}
 .col i.na{height:10px;border:1px dashed var(--warn);background:transparent;box-shadow:none}
 .col i.incomplete{background:repeating-linear-gradient(135deg,var(--warn) 0 2px,transparent 2px 5px);box-shadow:none}
 .chartNote .gapKey{display:inline-block;color:var(--warn);margin-inline:5px}
@@ -514,7 +520,7 @@ button:hover:not(:disabled),summary:hover{color:var(--accent)}
 .col i.future{height:3px;background:transparent;box-shadow:none}
 .plot.dense i{width:66%}.dense span{font-size:10px}
 .trend{position:absolute;inset:0 0 23px;width:100%;height:calc(100% - 23px);pointer-events:none;z-index:2;overflow:visible}
-.tip{pointer-events:none;position:absolute;top:-9px;z-index:3;transform:translateX(-50%);width:max-content;max-width:100%;text-align:center;background:var(--fg);color:var(--bg);font-size:12px;font-weight:650;border-radius:9px;padding:6px 9px;box-shadow:0 4px 12px #0002}
+.tip{pointer-events:none;position:absolute;bottom:calc(100% + 5px);z-index:3;transform:translateX(-50%);width:max-content;max-width:100%;white-space:pre-line;overflow-wrap:anywhere;text-align:center;background:var(--fg);color:var(--bg);font-size:12px;font-weight:650;border-radius:9px;padding:6px 9px;box-shadow:0 4px 12px #0002}
 .chartNote{margin-top:6px;text-align:center;color:var(--muted);font-size:11px}
 .empty{color:var(--muted);padding:27px 0;text-align:center}.empty button{display:block;color:var(--accent);margin:10px auto 0}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0 10px}
@@ -542,6 +548,12 @@ details[open]>summary .icon{transform:rotate(180deg)}
 .compact .hero{min-height:130px;padding:10px 0}.compact .drop{max-width:80px}
 .compact .chart,.compact .summary,.compact .foot{display:none}
 .compact .status{margin-top:2px}
+@media (pointer:coarse){
+ .tabs button,.switch button,.refresh,.finance summary,.meter summary{min-height:40px}
+ .switch button{min-width:40px}
+ .chart>.row{flex-wrap:wrap}
+ .plot{touch-action:pan-y pinch-zoom}
+}
 @container (max-width:350px){
  .tabs button,.chip{font-size:11px}.tabs{margin-top:12px}.hero{min-height:153px}
  .cap{letter-spacing:.8px}.chart{padding:10px}.pair{gap:8px}.pair>button+button{padding-left:9px}
@@ -791,7 +803,9 @@ class VeoliaCard extends HTMLElement {
         this.tab!==2 || i===0 || (i+1)%5===0 ? String(+date.slice(-2)):"";
       const value=read(date);
       const partial=value!=null && incomplete(date);
-      return {value,previous:this.tab===1?read(shift(date,-7)):null,
+      const priorDay=this.tab===1?shift(date,-7):null;
+      return {value,previous:priorDay?read(priorDay):null,
+        previousPartial:priorDay && incomplete(priorDay),
         partial,fixedOnly:partial && missing.has(date),
         label,name:when(date,lang,{day:"numeric",month:"short"}),future:date>d};
     });
@@ -828,7 +842,9 @@ class VeoliaCard extends HTMLElement {
       <div class="grid"></div>${data.map((p,i)=>{
         const note=p.fixedOnly?t.fixedOnly:p.partial?t.partial:"";
         const value=p.future?"—":p.value==null?missingLabel:amount(p.value,this.chosen,this.lang);
-        const text=`${p.name} · ${value}${note && p.value!=null?" · "+note:""}`;
+        const reference=compare && !p.future && p.previous!=null
+          ? `\n${t.previous} · ${amount(p.previous,this.chosen,this.lang)}${p.previousPartial?" · "+t.partial:""}` : "";
+        const text=`${p.name} · ${value}${note && p.value!=null?" · "+note:""}${reference}`;
         const kind=p.future?"future":p.value==null?"na":p.partial?"incomplete":p.value===0?"zero":"";
         return `<button class="col ${i===last?"hot":""}" data-point="${i}" aria-label="${escape(text)}" ${p.future?"disabled":""}>
           <i class="${kind}" ${kind && kind!=="incomplete"?"":`style="height:${Math.max(p.partial?9:3,78*p.value/peak)}px"`}></i><span>${p.label}</span></button>`;
@@ -847,7 +863,7 @@ class VeoliaCard extends HTMLElement {
     if (tip) tip.hidden=true;
   }
   pick(col) {
-    if (col.disabled) return;
+    if (col.disabled || col.classList.contains("picked")) return;
     this.clearTip();
     const tip=this.root.querySelector(".tip");
     if (!tip) return;
@@ -1165,12 +1181,12 @@ class VeoliaCard extends HTMLElement {
         ${price==null?"":`<small class="note">${t.priceHelp}</small>`}
         ${help.length?this.disclosure("help",t.compareHelp,help.map(note=>`<small>${note}</small>`).join("")):""}
       </div>
-      ${this.pricing()}
+      ${this.pricing()}</section>
       <div class="panel annual"><b>${t.annualBills}</b>
         ${this.annualComparison("invoiced",t.invoiced)}${this.annualComparison("billed",t.billedYear)}
         ${this.annualPrices()}
         <small class="note">${t.records}</small>
-      </div></section>`;
+      </div>`;
   }
   finances() {
     const {lang,t}=this;
