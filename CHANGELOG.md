@@ -1,6 +1,6 @@
 # Veolia Compteur Card
 
-## En développement
+## v1.4.0 — Mode discret, graphiques et comparaison annuelle
 
 - Sur grand écran, la comparaison annuelle occupe toute la largeur et présente côte à côte les factures et les volumes.
 - Dans la vue Semaine, le détail au-dessus du graphique indique aussi la valeur du même jour de la semaine précédente, si disponible. Les coûts partiels sont signalés.
