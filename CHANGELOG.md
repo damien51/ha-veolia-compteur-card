@@ -1,5 +1,12 @@
 # Veolia Compteur Card
 
+## v1.5.0 — Factures ignorées
+
+- L’onglet Finances indique le nombre de factures illisibles ou en double que l’intégration a ignorées. Les montants qui peuvent en dépendre restent inconnus.
+- Les moyennes annuelles et les évolutions précisent ce motif lorsqu’il les rend indisponibles.
+
+Nécessite Veolia Compteur v1.19.0 pour ces indications. L’affichage reste inchangé avec les versions antérieures. Aucune reconfiguration nécessaire.
+
 ## v1.4.1 — Tests dans Chromium
 
 GitHub Actions teste la carte dans Chromium sur ordinateur et écran tactile simulé. Les contrôles couvrent le mode discret, la navigation au clavier et les comparaisons hebdomadaires et annuelles.
