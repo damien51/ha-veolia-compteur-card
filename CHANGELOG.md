@@ -5,7 +5,10 @@
 - Un bouton en haut de la carte passe de la vue compacte à la vue complète, et inversement.
 - Les deux vues partagent la même présentation : mêmes boutons, même ligne pour la période et l’unité, mêmes tailles de texte.
 - Le graphique, la prévision, les détails du compteur et les panneaux de l’onglet Finances se replient et se rouvrent en touchant leur titre. Une section repliée garde son chiffre clé, sauf le graphique.
-- La carte retient ces choix dans le navigateur utilisé. Modifier la configuration de la carte la ramène à ses réglages.
+- Dans les vues Semaine, Mois et Année, une barre ouvre son jour ou son mois. À la souris, cliquez. Au doigt, touchez une fois pour le détail, puis **Ouvrir ce jour** ou **Ouvrir ce mois**. L’onglet de départ ramène à la période quittée.
+- Le seuil de surconsommation apparaît dans le graphique, et les jours qui le dépassent sont en rouge.
+- Les vues Mois et Année montrent l’année précédente en pointillés, si Home Assistant en a les relevés. La moyenne reste indiquée sous le graphique.
+- La carte retient la vue et les sections repliées dans le navigateur utilisé. Modifier la configuration de la carte la ramène à ses réglages.
 - L’index et le tarif rejoignent les détails du compteur. Dans Finances, la vue compacte n’a plus **Voir les détails** : passez en vue complète.
 
 Fonctionne avec les versions de l’intégration déjà prises en charge. Aucune reconfiguration nécessaire.

@@ -60,7 +60,24 @@ with sync_playwright() as pw:
         expect(tip).to_contain_text("Semaine précédente")
         rect = tip.bounding_box()
         assert rect["y"] + rect["height"] <= card.locator(".plot").bounding_box()["y"]
-        if not mobile:
+        if mobile:
+            # The first touch showed the detail; the tip or a second touch opens the day.
+            back = lambda: card.locator('[data-period="1"]').tap()
+            tip.tap()
+            expect(card.locator(".when")).to_contain_text("8 juin")
+            expect(card.locator('[data-period="0"]')).to_have_attribute("aria-pressed", "true")
+            back()
+            expect(card.locator(".when")).to_contain_text("8 juin – 14 juin")
+            card.locator(".col").nth(1).tap()
+            expect(tip).to_be_visible()
+            card.locator(".col").nth(1).tap()
+            expect(card.locator(".when")).to_contain_text("9 juin")
+            back()
+        else:
+            card.locator(".col").nth(2).click()
+            expect(card.locator(".when")).to_contain_text("10 juin")
+            card.locator('[data-period="1"]').click()
+            card.locator(".col").nth(1).focus()
             page.keyboard.press("Escape")
             expect(tip).to_be_hidden()
             card.locator('[data-step="-1"]').focus()

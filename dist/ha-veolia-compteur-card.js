@@ -33,7 +33,7 @@ const labels = {
     title:"Titre", meter:"Compteur", theme:"Apparence", auto:"Automatique", dark:"Nuit", light:"Clair", homeAssistant:"Thème Home Assistant",
     privacy:"Mode discret (masquer montants et vacances)",
     compact:"Version compacte", shrink:"Passer en vue compacte", expand:"Passer en vue complète", period:"Onglet initial", variant:"Unité initiale", today:"Aujourd’hui",
-    cost:"Coût estimé", retry:"Réessayer", actual:"Consommation", previous:"Semaine précédente",
+    cost:"Coût estimé", retry:"Réessayer", actual:"Consommation", previous:"Semaine précédente", lastYear:"Année précédente", fullMonth:"mois entier", limit:"Seuil", over:"au-dessus du seuil actuel", openDay:"Ouvrir ce jour", openMonth:"Ouvrir ce mois",
     days:"jours", stats:"Statistiques journalières", help:"Touchez une barre pour le détail",
     finances:"Finances", invoice:"Dernière facture TTC", next:"Prochain prélèvement", plan:"Échéancier",
     paid:"Confirmé", upcoming:"Prévu", unconfirmed:"Non confirmé", excluded:"Hors total",
@@ -109,7 +109,7 @@ const labels = {
     title:"Title", meter:"Meter", theme:"Appearance", auto:"Automatic", dark:"Dark", light:"Light", homeAssistant:"Home Assistant theme",
     privacy:"Privacy mode (hide amounts and vacation alerts)",
     compact:"Compact layout", shrink:"Switch to the compact view", expand:"Switch to the full view", period:"Initial tab", variant:"Initial unit", today:"Today",
-    cost:"Estimated cost", retry:"Retry", actual:"Consumption", previous:"Previous week",
+    cost:"Estimated cost", retry:"Retry", actual:"Consumption", previous:"Previous week", lastYear:"Previous year", fullMonth:"full month", limit:"Threshold", over:"above the current threshold", openDay:"Open this day", openMonth:"Open this month",
     days:"days", stats:"Daily statistics", help:"Tap a bar for details",
     finances:"Finances", invoice:"Last invoice incl. tax", next:"Next instalment", plan:"Payment schedule",
     paid:"Confirmed", upcoming:"Planned", unconfirmed:"Unconfirmed", excluded:"Excluded",
@@ -529,6 +529,10 @@ button.alarm:hover:not(:disabled){color:var(--ink)}
 .axis{position:absolute;inset:-8px auto 15px 0;display:flex;flex-direction:column;justify-content:space-between;font-size:12px;line-height:16px;color:var(--muted)}
 .mean{position:absolute;left:40px;right:0;bottom:calc(23px + (100% - 23px)*var(--ratio));border-top:2px solid var(--warn);opacity:.8}
 .meanKey{display:inline-block;width:16px;margin-right:6px;border-top:2px solid var(--warn);vertical-align:middle}
+.limit{position:absolute;left:40px;right:0;bottom:calc(23px + (100% - 23px)*var(--ratio));border-top:2px dashed var(--danger);opacity:.85;z-index:2;pointer-events:none}
+.limitKey{display:inline-block;width:16px;margin-right:6px;border-top:2px dashed var(--danger);vertical-align:middle}
+.trendKey{display:inline-block;width:16px;margin-right:6px;border-top:2px dashed;vertical-align:middle}
+.key{display:inline-block;margin-inline:7px}
 .grid{position:absolute;inset:0 0 23px 40px;pointer-events:none;border-block:1px dashed var(--line)}
 .grid:before{content:'';position:absolute;inset:50% 0 auto;border-top:1px dashed var(--line)}
 .col{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;z-index:1}
@@ -541,6 +545,8 @@ button.alarm:hover:not(:disabled){color:var(--ink)}
 .plot:not(:has(.picked)) .col.hot span,.col.picked span{color:var(--accent);font-weight:700}
 .native .col i{background:color-mix(in srgb,var(--sky) 45%,transparent);box-shadow:none}
 .native .plot:not(:has(.picked)) .col.hot i,.native .col:hover:not(:disabled) i,.native .col:focus-visible i,.native .col.picked i{background:var(--sky);box-shadow:none}
+.col{-webkit-tap-highlight-color:transparent}
+.plot .col.col i.over{background:linear-gradient(0deg,color-mix(in srgb,var(--danger) 55%,transparent),var(--danger))}
 .col i.na{height:10px;border:1px dashed var(--warn);background:transparent;box-shadow:none}
 .col i.incomplete{min-height:9px;background:repeating-linear-gradient(135deg,var(--warn) 0 2px,transparent 2px 5px);box-shadow:none}
 .chartNote .gapKey{display:inline-block;color:var(--warn);margin-inline:5px}
@@ -554,6 +560,8 @@ button.alarm:hover:not(:disabled){color:var(--ink)}
 .plot.dense i{width:66%}.dense .col span{white-space:nowrap}
 .trend{position:absolute;inset:0 0 23px 40px;width:calc(100% - 40px);height:calc(100% - 23px);pointer-events:none;z-index:2;overflow:visible}
 .tip{pointer-events:none;position:absolute;bottom:calc(100% + 5px);z-index:3;transform:translateX(-50%);width:max-content;max-width:100%;white-space:pre-line;overflow-wrap:anywhere;text-align:center;background:var(--fg);color:var(--bg);font-size:12px;font-weight:650;border-radius:9px;padding:6px 9px;box-shadow:0 4px 12px #0002}
+.tip[data-hint]{pointer-events:auto;cursor:pointer}
+.tip[data-hint]:after{content:attr(data-hint) " ›";display:block;margin-top:2px;text-decoration:underline;text-underline-offset:2px}
 .chartNote{margin-top:6px;text-align:center;color:var(--muted);font-size:12px}
 .empty{color:var(--muted);padding:27px 0;text-align:center}.empty button{display:block;color:var(--accent);margin:10px auto 0}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:2px 0 10px}
@@ -588,7 +596,7 @@ details[open]>summary .icon{transform:rotate(180deg)}
 .compact .plot{height:88px;margin:0;padding:0}
 .compact .plot.dense .col:not(.hot):not(.picked) span{visibility:hidden}
 .compact .plot.dense:not(:has(.hot)) .col:nth-of-type(10n) span,.compact .plot.dense:not(:has(.hot)) .col:nth-of-type(1) span{visibility:visible}
-.compact .axis,.compact .mean,.compact .col em,.compact .grid,.compact .trend,.compact .chartNote{display:none}
+.compact .limit,.compact .axis,.compact .mean,.compact .col em,.compact .grid,.compact .trend,.compact .chartNote{display:none}
 .compact .empty{padding:10px 0;font-size:13px}
 .compact .status{margin-top:12px}
 @media (pointer:coarse){
@@ -628,6 +636,7 @@ const amount = (n,unit,lang) => n==null ? "—" : `${fmt(n,lang,unit==="€"?2:u
 const validDay = d => typeof d==="string" && /^\d{4}-\d{2}-\d{2}$/.test(d)
   && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10)===d;
 // First and last calendar day of the day, week, month or year holding a date.
+const lastYear = day => `${day.slice(0,4)-1}${day.slice(4)}`;
 const span = (day,tab) => {
   if (tab===0) return [day,day];
   if (tab===1) {
@@ -688,7 +697,10 @@ class VeoliaCard extends HTMLElement {
     for (const type of ["pointerover","focusin"]) {
       this.root.addEventListener(type,e=>{
         const col=e.target.closest(".col");
-        if (col) this.pick(col);
+        if (!col) return;
+        // A mouse already shows the detail on hover. A finger needs a first tap for it.
+        if (type==="pointerover") this.armed=e.pointerType==="mouse" || col.classList.contains("picked");
+        this.pick(col);
       });
     }
     this.root.addEventListener("pointermove",e=>{
@@ -838,8 +850,8 @@ class VeoliaCard extends HTMLElement {
     const water=`veolia_compteur:eau_${sub}`,cost=`veolia_compteur:cout_${sub}`;
     const sources=this.cfg.privacy?[water]:[water,cost];
     // Include a day on either side. Group by HA's calendar, not the browser timezone.
-    // Older years are only read once the user goes back in time.
-    const start=this.deep?"2000-01-01":shift(this.latest.slice(0,4)+"-01-01",-15);
+    // The previous year feeds the comparison. Older ones are only read once the user goes back in time.
+    const start=this.deep?"2000-01-01":shift(lastYear(this.latest.slice(0,4)+"-01-01"),-1);
     try {
       const data=await this.h.callWS({
         type:"recorder/statistics_during_period",statistic_ids:sources,
@@ -904,6 +916,12 @@ class VeoliaCard extends HTMLElement {
     }
     return {volume:days?litres/1000:null,cost:days?cost:null,missing:expected-days};
   }
+  // Daily alert threshold in the chosen unit. It follows recent usage, so it says nothing about the past.
+  threshold() {
+    if (this.past || this.tab===3 || this.chosen==="€" || !this.ids) return null;
+    const litres=number(this.attr("high_usage","seuil_l"));
+    return litres>0?litres/(this.chosen==="m³"?1000:1):null;
+  }
   series() {
     const d=this.latest, lang=this.lang, u=this.chosen, ref=this.reference();
     // In the past, nothing is missing before the first day ever recorded.
@@ -915,6 +933,7 @@ class VeoliaCard extends HTMLElement {
       const v=this.rows.get(day)?.[u==="€"?"€":"L"];
       return v==null?null:u==="m³"?v/1000:v;
     };
+    const limit=this.threshold();
     if (this.tab===3) {
       const year=ref.slice(0,4);
       return Array.from({length:12},(_,i)=>{
@@ -926,7 +945,15 @@ class VeoliaCard extends HTMLElement {
           const v=read(date);
           if (v!=null) {total+=v;days++;partial ||= incomplete(date);}
         }
-        return {value:days?total:null,partial:partial || days<expected,future:start>d || !!first && start.slice(0,7)<first.slice(0,7),
+        const from=lastYear(start),to=span(from,2)[1];
+        let before=0,known=0,previousPartial=false;
+        for (let date=from;date<=to;date=shift(date,1)) {
+          const v=read(date);
+          if (v==null) {previousPartial=true;continue;}
+          before+=v;known++;previousPartial ||= incomplete(date);
+        }
+        return {date:start,running:span(start,2)[1]>d,previous:known?before:null,previousPartial,
+          value:days?total:null,partial:partial || days<expected,future:start>d || !!first && start.slice(0,7)<first.slice(0,7),
           label:when(start,lang,{month:"narrow"}),name:when(start,lang,{month:"long"})};
       });
     }
@@ -939,8 +966,9 @@ class VeoliaCard extends HTMLElement {
         this.tab!==2 || i===0 || (i+1)%5===0 ? String(+date.slice(-2)):"";
       const value=read(date);
       const partial=value!=null && incomplete(date);
-      const priorDay=this.tab===1?shift(date,-7):null;
-      return {value,previous:priorDay?read(priorDay):null,
+      const yearAgo=lastYear(date);
+      const priorDay=this.tab===1?shift(date,-7):this.tab===2 && validDay(yearAgo)?yearAgo:null;
+      return {date,value,over:limit!=null && value!=null && value>limit,previous:priorDay?read(priorDay):null,
         previousPartial:priorDay && incomplete(priorDay),
         partial,fixedOnly:partial && missing.has(date),
         label,name:when(date,lang,{day:"numeric",month:"short"}),future:date>d || !!first && date<first};
@@ -980,36 +1008,59 @@ class VeoliaCard extends HTMLElement {
     const missingLabel=this.chosen==="€"?t.missingCost:t.missing;
     const legend=[missing?`${missingLabel} · ${missing}`:"",partial?`${t.partialBars} · ${partial}`:""]
       .filter(Boolean).map(text=>`<span class="gapKey">${text}</span>`).join("");
-    const top=scaleTop(Math.max(0.001,...data.flatMap(p=>[p.value||0,p.previous||0])));
+    const peak=Math.max(0.001,...data.flatMap(p=>[p.value||0,p.previous||0]));
+    const threshold=this.compact?null:this.threshold();
+    // A threshold far above the bars would flatten them.
+    const limit=threshold<=2*peak?threshold:null;
+    const top=scaleTop(Math.max(peak,limit||0));
     const digits=v=>[0,1,2].find(n=>Math.abs(v-+v.toFixed(n))<1e-9) ?? 3;
     const unitDigits=this.chosen==="L"?0:2;
     const last=this.past && this.tab?-1:data.findLastIndex(p=>p.value!=null);
-    const compare=this.tab===1 && data.some(p=>p.previous!=null);
-    const mean=compare?null:this.mean(data);
+    const compare=this.tab>0 && data.some(p=>p.previous!=null);
+    const previous=this.tab===1?t.previous:t.lastYear;
+    const mean=this.tab===1?null:this.mean(data);
+    const opens=this.tab===3?"openMonth":this.tab?"openDay":null;
     const curve=compare?data.map((p,i)=>{
       if (p.previous==null) return "";
       return `${i && data[i-1].previous!=null?"L":"M"}${(i+.5)*100/data.length} ${100-100*p.previous/top}`;
     }).join(" "):"";
+    const notes=[
+      compare?`<span class="trendKey"></span>${previous}`:"",
+      mean!=null?`${compare?"":'<span class="meanKey"></span>'}${t.mean} ${amount(mean,this.chosen,this.lang)}`:"",
+      limit!=null?`<span class="limitKey"></span>${t.limit} ${amount(limit,this.chosen,this.lang)}`:"",
+    ].filter(Boolean);
     box.innerHTML=`<div class="plot ${data.length>12?"dense":""}" aria-label="${t.stats}">
       <div class="grid"></div>
       <div class="axis" aria-hidden="true">${[top,top/2,0].map(v=>`<span>${fmt(v,this.lang,digits(v))}</span>`).join("")}</div>
-      ${mean==null?"":`<div class="mean" style="--ratio:${mean/top}"></div>`}${data.map((p,i)=>{
+      ${limit==null?"":`<div class="limit" style="--ratio:${limit/top}"></div>`}${mean==null || compare?"":`<div class="mean" style="--ratio:${mean/top}"></div>`}${data.map((p,i)=>{
         const note=p.fixedOnly?t.fixedOnly:p.partial?t.partial:"";
         const value=p.future?"—":p.value==null?missingLabel:amount(p.value,this.chosen,this.lang);
         const reference=compare && !p.future && p.previous!=null
-          ? `\n${t.previous} · ${amount(p.previous,this.chosen,this.lang)}${p.previousPartial?" · "+t.partial:""}` : "";
-        const text=`${p.name} · ${value}${note && p.value!=null?" · "+note:""}${reference}`;
+          ? `\n${previous} · ${amount(p.previous,this.chosen,this.lang)}${p.previousPartial?" · "+t.partial:p.running?" · "+t.fullMonth:""}` : "";
+        const text=`${p.name} · ${value}${note && p.value!=null?" · "+note:""}${p.over?" · "+t.over:""}${reference}`;
         const kind=p.future?"future":p.value==null?"na":p.partial?"incomplete":p.value===0?"zero":"";
-        return `<button class="col ${i===last?"hot":""}" data-point="${i}" aria-label="${escape(text)}" ${p.future?"disabled":""}>
-          <i class="${kind}" ${kind && kind!=="incomplete"?"":`style="--ratio:${Math.max(0,p.value/top)}"`}>${data.length===7 && !p.future && p.value!=null?`<em>${fmt(p.value,this.lang,unitDigits)}</em>`:""}</i><span>${p.label}</span></button>`;
+        return `<button class="col ${i===last?"hot":""}" data-point="${i}" ${opens && p.value!=null?`data-open="${p.date}"`:""} aria-label="${escape(text)}" ${p.future?"disabled":""}>
+          <i class="${kind}${p.over?" over":""}" ${kind && kind!=="incomplete"?"":`style="--ratio:${Math.max(0,p.value/top)}"`}>${data.length===7 && !p.future && p.value!=null?`<em>${fmt(p.value,this.lang,unitDigits)}</em>`:""}</i><span>${p.label}</span></button>`;
       }).join("")}
       ${curve?`<svg class="trend" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="none" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" opacity=".8" d="${curve}"/></svg>`:""}
       <div class="tip" hidden></div></div>
-      <div class="chartNote">${compare?"┄ "+t.previous:mean!=null?`<span class="meanKey"></span>${t.mean} ${amount(mean,this.chosen,this.lang)}`:legend?"":this.tab>1?t.stats+" · Home Assistant":t.help}
+      <div class="chartNote">${notes.length?notes.map(note=>`<span class="key">${note}</span>`).join(""):legend?"":this.tab>1?t.stats+" · Home Assistant":t.help}
         ${legend}</div>`;
     const plot=box.querySelector(".plot");
     plot.addEventListener("pointerleave",e=>{ if (e.pointerType==="mouse") this.clearTip(); });
     plot.addEventListener("focusout",()=>this.clearTip());
+    // Pressing the tip must not blur the bar, which would hide the tip before the click.
+    box.querySelector(".tip").addEventListener("mousedown",e=>e.preventDefault());
+  }
+  // Show the month or day behind a bar. Its tab leads back to where the user was.
+  open(day) {
+    const from=this.tab;
+    this.trail={...this.trail,[from]:this.past};
+    this.tab=from===3?2:0;
+    this.restoreFinance=false;
+    this.past=day<span(this.tab>1?this.today:this.latest,this.tab)[0]?day:null;
+    if (this.past) this.deep=true;
+    this.render();
   }
   clearTip() {
     this.root.querySelector(".picked")?.classList.remove("picked");
@@ -1023,6 +1074,9 @@ class VeoliaCard extends HTMLElement {
     if (!tip) return;
     col.classList.add("picked");
     tip.textContent=col.getAttribute("aria-label");
+    const {open}=col.dataset;
+    if (open) tip.dataset.hint=this.t[this.tab===3?"openMonth":"openDay"];
+    else delete tip.dataset.hint;
     tip.hidden=false;
     const half=tip.offsetWidth/2;
     tip.style.left=`${Math.max(half,Math.min(col.offsetLeft+col.offsetWidth/2,col.parentElement.clientWidth-half))}px`;
@@ -1036,6 +1090,10 @@ class VeoliaCard extends HTMLElement {
         this.savePrefs();
       }
     }
+    if (!button && event.target.closest(".tip")) {
+      const day=this.root.querySelector(".picked")?.dataset.open;
+      if (day) return this.open(day);
+    }
     if (!button || button.disabled) { this.clearTip(); return; }
     const {action,point,more,period,unit,due,step}=button.dataset;
     if (due!=null) {
@@ -1047,7 +1105,12 @@ class VeoliaCard extends HTMLElement {
       button.setAttribute("aria-pressed",String(!output.hidden));
       return;
     }
-    if (point!=null) return this.pick(button);
+    if (point!=null) {
+      if (!button.dataset.open || event.detail!==0 && !this.armed) return this.pick(button);
+      this.open(button.dataset.open);
+      if (event.detail===0) this.root.querySelector(`[data-period="${this.tab}"]`)?.focus();
+      return;
+    }
     if (more && this.ids[more]) {
       this.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:this.ids[more]},bubbles:true,composed:true}));
       return;
@@ -1065,7 +1128,8 @@ class VeoliaCard extends HTMLElement {
     else if (period!=null) {
       this.tab=+period;
       this.restoreFinance=false;
-      this.past=null;
+      this.past=this.trail?.[period] ?? null;
+      this.trail=null;
     }
     else if (unit!=null) this.unit=units[+unit];
     else return;

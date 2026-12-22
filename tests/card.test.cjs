@@ -812,7 +812,7 @@ test("arrows browse past months from daily statistics and stop at the first read
   const {c,press,requests,settled}=browsing(2,rows);
   await settled();
   assert.match(c.root.innerHTML,/data-step="1"[^>]*disabled/);
-  assert.equal(requests.at(-1).start_time,"2025-12-17T00:00:00Z");
+  assert.equal(requests.at(-1).start_time,"2024-12-31T00:00:00Z");
   press({step:"-1"});
   await settled();
   assert.equal(requests.at(-1).start_time,"2000-01-01T00:00:00Z");
@@ -968,4 +968,69 @@ test("the Home Assistant look is a choice and the current look stays the default
     c.setConfig({...c.cfg,theme});
     assert.equal(c.root.className,expected);
   }
+});
+
+test("daily bars above the current threshold are flagged, never in the past, in euros or per year",async()=>{
+  const {c,press,settled}=browsing(1,{...daysFrom("2025-06-01",379,[100,0.5]),"2026-06-10":[151,0.7],"2026-06-11":[150,0.7]});
+  c.h.entities["binary_sensor.high"]={device_id:"a",translation_key:"high_usage"};
+  c.h.states["binary_sensor.high"]={state:"off",attributes:{seuil_l:150}};
+  c.ids.high_usage="binary_sensor.high";
+  const box={querySelector:()=>({addEventListener(){}})};
+  await settled();
+  const query=c.root.querySelector;
+  const chart=()=>{ c.root.querySelector=()=>box; c.renderChart(); c.root.querySelector=query; return box.innerHTML; };
+  for (const unit of ["L","m³"]) {
+    c.chosen=unit;
+    assert.equal(chart().match(/<i class="[^"]*over"/g).length,1);
+    assert.match(chart(),/class="limit"/);
+    assert.match(chart(),/10 juin · [^"]*au-dessus du seuil actuel/);
+  }
+  c.h.states["binary_sensor.high"].attributes.seuil_l=900;
+  assert.doesNotMatch(chart(),/class="limit"/,"a distant threshold must not flatten the bars");
+  c.h.states["binary_sensor.high"].attributes.seuil_l=90;
+  c.chosen="€";
+  assert.doesNotMatch(chart(),/over"|class="limit"/);
+  c.unit="L";
+  press({step:"-1"});
+  await settled();
+  assert.doesNotMatch(chart(),/over"|class="limit"/);
+  press({period:"3"});
+  assert.doesNotMatch(chart(),/over"|class="limit"/);
+});
+
+test("month and year compare with the same period one year earlier",async()=>{
+  const {c,settled}=browsing(2,{...daysFrom("2025-05-10",36,[200,1]),...daysFrom("2025-06-15",365,[100,0.5])});
+  await settled();
+  let data=c.series();
+  assert.equal(data[0].previous,0.2);
+  assert.equal(data[20].previous,0.1);
+  c.tab=3;
+  data=c.series();
+  assert.equal(data[3].previous,null);
+  assert.equal(data[4].previousPartial,true,"May 2025 starts on the 10th");
+  assert.equal(data[5].previousPartial,false);
+  assert.equal(data[5].running,true);
+  c.latest=c.past="2028-02-29";
+  c.tab=2;
+  assert.equal(c.series()[28].previous,null,"29 February has no counterpart");
+});
+
+test("a bar opens its month then its day, and the tabs lead back",async()=>{
+  const {c,press,settled}=browsing(3,daysFrom("2025-01-01",530,[100,0.5]));
+  await settled();
+  const tap=(open,armed)=>{ c.armed=armed; press({point:"0",open}); };
+  c.root.querySelector=()=>null;
+  c.pick=()=>{};
+  tap("2026-04-01",false);
+  assert.equal(c.tab,3,"a first touch only shows the detail");
+  tap("2026-04-01",true);
+  assert.deepEqual([c.tab,c.past],[2,"2026-04-01"]);
+  tap("2026-04-12",true);
+  assert.deepEqual([c.tab,c.past],[0,"2026-04-12"]);
+  press({period:"2"});
+  assert.deepEqual([c.tab,c.past],[2,"2026-04-01"]);
+  press({period:"2"});
+  assert.deepEqual([c.tab,c.past],[2,null],"a second press returns to the current month");
+  tap("2026-06-14",true);
+  assert.deepEqual([c.tab,c.past],[0,null]);
 });
