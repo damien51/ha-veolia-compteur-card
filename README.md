@@ -2,9 +2,17 @@
 
 La carte compagnon de l’[intégration Veolia Compteur](https://github.com/damien51/ha-veolia-compteur) pour Home Assistant. Consultez votre consommation d’eau, vos coûts, vos prévisions et vos factures, en litres, en m³ ou en euros.
 
-<!-- ha-marketplace:exclude-start -->
-[![Installer Veolia Compteur Card depuis le Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=damien51&repository=ha-veolia-compteur-card&category=plugin)
-<!-- ha-marketplace:exclude-end -->
+> [!IMPORTANT]
+> **Cette carte est maintenant incluse dans l’[intégration Veolia Compteur](https://github.com/damien51/ha-veolia-compteur), à partir de la version 1.23.0.** Ce dépôt n’est plus mis à jour.
+>
+> 1. Mettez l’intégration à jour, puis redémarrez Home Assistant.
+> 2. Retirez **Veolia Compteur Card** du Marketplace, redémarrez, puis rechargez votre navigateur.
+>
+> Vos tableaux de bord ne changent pas. [Marche à suivre détaillée](https://github.com/damien51/ha-veolia-compteur/blob/main/docs/carte.md#ancienne-carte) · [Signaler un problème](https://github.com/damien51/ha-veolia-compteur/issues)
+>
+> **English:** this card now ships with the [Veolia Compteur integration](https://github.com/damien51/ha-veolia-compteur) (v1.23.0 or later). Update the integration, restart, remove this card from the Marketplace, restart again and refresh your browser. Your dashboards stay as they are. This repository is no longer updated.
+
+La suite décrit la dernière version séparée, la 1.8.1.
 
 ![Semaine du dernier relevé comparée à la semaine précédente](images/semaine.png)
 
@@ -126,6 +134,6 @@ This is the companion card for the [Veolia Compteur](https://github.com/damien51
 
 Labels follow your Home Assistant language (English or French). The arrows next to the date browse past periods. The optional **Finances** tab requires integration v1.15.0 or later, with **Invoices and instalments** enabled. Unconfirmed does not mean unpaid, and estimated prices are not contractual tariffs. The card shows published daily readings, not live ones.
 
-[Historique des versions](CHANGELOG.md) · [Signaler un problème](https://github.com/damien51/ha-veolia-compteur-card/issues) · [Licence MIT](LICENSE)
+[Historique des versions](CHANGELOG.md) · [Signaler un problème](https://github.com/damien51/ha-veolia-compteur/issues) · [Licence MIT](LICENSE)
 
 Projet communautaire indépendant, sans affiliation avec Veolia.
